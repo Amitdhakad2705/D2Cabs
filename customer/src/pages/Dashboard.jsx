@@ -2,6 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import '../styles/dashboard.css';
 import { api } from '../services/api';
+import { useAuth } from '../context/AuthContext';
+import Navbar from '../components/Navbar';
+import AuthModal from '../components/AuthModal';
 import {
   BookingsIcon,
   GiftIcon,
@@ -15,7 +18,6 @@ import {
   PhoneIcon,
   LockIcon,
   BanIcon,
-  CloseIcon,
 } from '../components/DashIcons';
 
 const BOOKING_TABS = [
@@ -317,9 +319,19 @@ function useMyBookings() {
 
 function BookingsView({ firstName, data }) {
   const [tab, setTab] = useState('active');
+  const pickedDefaultRef = useRef(false);
   const [pickup, setPickup] = useState({ label: '', lat: null, lon: null });
   const [drop, setDrop] = useState({ label: '', lat: null, lon: null });
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (pickedDefaultRef.current || !data.groups) return;
+    pickedDefaultRef.current = true;
+    if (data.groups.active.length === 0 && data.groups.upcoming.length > 0) {
+      setTab('upcoming');
+    }
+  }, [data.groups]);
+
   const list = data.groups ? data.groups[tab] : [];
 
   const emptyText = {
@@ -396,17 +408,24 @@ function BookingsView({ firstName, data }) {
 
 /* ---------------- Notifications ---------------- */
 
-function NotificationsView() {
+function NotificationsView({ onUnreadChange }) {
   const [items, setItems] = useState(null);
   const [err, setErr] = useState('');
 
   useEffect(() => {
-    api.get('/notifications').then((r) => setItems(r.notifications)).catch((e) => setErr(e.message));
-  }, []);
+    api
+      .get('/notifications')
+      .then((r) => {
+        setItems(r.notifications);
+        if (onUnreadChange) onUnreadChange(r.unread || 0);
+      })
+      .catch((e) => setErr(e.message));
+  }, [onUnreadChange]);
 
   async function markAll() {
     await api.post('/notifications/read-all').catch(() => {});
     setItems((list) => (list || []).map((n) => ({ ...n, isRead: true })));
+    if (onUnreadChange) onUnreadChange(0);
   }
 
   return (
@@ -557,7 +576,7 @@ function ReviewsView({ data }) {
 
 /* ---------------- Account settings ---------------- */
 
-function AccountSettings({ user, onSave }) {
+function AccountSettings({ user, onSave, onLogout }) {
   const [name, setName] = useState(user.name || '');
   const [email, setEmail] = useState(user.email || '');
   const [msg, setMsg] = useState('');
@@ -623,141 +642,128 @@ function AccountSettings({ user, onSave }) {
           <button className="d2dash-update-btn" type="submit">Change password</button>
         </div>
       </form>
+
+      <div className="d2dash-logout-row">
+        <button className="d2dash-logout-btn" type="button" onClick={onLogout}>
+          <LogoutIcon /> Log Out
+        </button>
+      </div>
     </section>
   );
 }
 
-/* ---------------- Header: profile circle opens the FULL menu ---------------- */
+/* ---------------- Navigation bar across dashboard views ---------------- */
 
-function HeaderProfileMenu({ view, setView, firstName, onLogout }) {
-  const [open, setOpen] = useState(false);
-  const items = [
-    { key: 'bookings', label: 'My Bookings', Icon: BookingsIcon },
-    { key: 'notifications', label: 'Notifications', Icon: GiftIcon },
-    { key: 'addresses', label: 'Saved Addresses', Icon: PinIcon },
-    { key: 'payments', label: 'Payment History', Icon: CardIcon },
-    { key: 'reviews', label: 'Ratings & Reviews', Icon: StarIcon },
-    { key: 'support', label: 'Help & Support', Icon: HelpIcon },
-    { key: 'settings', label: 'Account Settings', Icon: SettingsIcon },
-  ];
-
-  return (
-    <>
-      <button className="d2dash-profile-icon-btn" type="button" onClick={() => setOpen(true)} aria-label="Account menu">
-        <span className="d2dash-header-avatar">{firstName.charAt(0).toUpperCase()}</span>
-      </button>
-      {open && (
-        <>
-          <div className="d2dash-menu-backdrop" onClick={() => setOpen(false)} />
-          <div className="d2dash-fullmenu">
-            <div className="d2dash-fullmenu-top">
-              <button className="d2dash-fullmenu-close" type="button" onClick={() => setOpen(false)} aria-label="Close menu">
-                <CloseIcon />
-              </button>
-            </div>
-            <div className="d2dash-fullmenu-list">
-              {items.map((it) => (
-                <button
-                  key={it.key}
-                  type="button"
-                  className={view === it.key ? 'active' : ''}
-                  onClick={() => {
-                    setView(it.key);
-                    setOpen(false);
-                  }}
-                >
-                  <span className="d2dash-nav-icon"><it.Icon /></span> {it.label}
-                </button>
-              ))}
-              <button
-                type="button"
-                className="d2dash-row-danger"
-                onClick={() => {
-                  setOpen(false);
-                  onLogout();
-                }}
-              >
-                <span className="d2dash-nav-icon"><LogoutIcon /></span> Log Out
-              </button>
-            </div>
-          </div>
-        </>
-      )}
-    </>
-  );
-}
+const DASH_VIEWS = [
+  { key: 'bookings', label: 'My Bookings', Icon: BookingsIcon },
+  { key: 'notifications', label: 'Notifications', Icon: GiftIcon },
+  { key: 'addresses', label: 'Saved Addresses', Icon: PinIcon },
+  { key: 'payments', label: 'Payment History', Icon: CardIcon },
+  { key: 'reviews', label: 'Ratings & Reviews', Icon: StarIcon },
+  { key: 'support', label: 'Help & Support', Icon: HelpIcon },
+  { key: 'settings', label: 'Account Settings', Icon: SettingsIcon },
+];
 
 /* ---------------- Root ---------------- */
 
 export default function Dashboard() {
+  const { user, setUser, authReady, openAuth, logout } = useAuth();
   const navigate = useNavigate();
-  const [user, setUser] = useState(null);
-  const [checked, setChecked] = useState(false);
   const [view, setView] = useState('bookings');
+  const [unread, setUnread] = useState(0);
   const bookings = useMyBookings();
 
-  // The real login is the httpOnly cookie: ask the server who we are.
-  useEffect(() => {
-    api
-      .get('/auth/me')
-      .then((r) => setUser(r.user))
-      .catch(() => setUser(null))
-      .finally(() => setChecked(true));
-  }, []);
-
   async function handleLogout() {
-    await api.post('/auth/logout').catch(() => {});
+    await logout();
     navigate('/');
   }
 
-  if (!checked) return null;
+  useEffect(() => {
+    document.title = 'D2Cabs — Dashboard';
+  }, []);
 
-  if (!user) {
-    return (
-      <div className="d2dash">
-        <header className="d2dash-header">
-          <Link className="d2dash-brand" to="/"><span>D2Cabs</span></Link>
-        </header>
-        <main className="d2dash-main">
-          <div className="d2dash-card d2dash-empty">
-            <div className="d2dash-empty-icon"><LockIcon /></div>
-            <p>You need to log in to see your dashboard.</p>
-            <Link className="d2dash-link-btn" to="/">Go to login</Link>
-          </div>
-        </main>
-      </div>
-    );
-  }
+  useEffect(() => {
+    if (!user) {
+      setUnread(0);
+      return;
+    }
+    api
+      .get('/notifications')
+      .then((n) => setUnread(n.unread || 0))
+      .catch(() => {});
+  }, [user]);
 
-  const firstName = user.name ? user.name.split(' ')[0] : 'there';
+  const firstName = user?.name ? user.name.split(' ')[0] : 'there';
 
   return (
-    <div className="d2dash">
-      <header className="d2dash-header">
-        <Link className="d2dash-brand" to="/"><span>D2Cabs</span></Link>
-        <HeaderProfileMenu view={view} setView={setView} firstName={firstName} onLogout={handleLogout} />
-      </header>
+    <div className="page-shell d2-subpage">
+      <Navbar />
+      <div className="d2dash">
+        {!authReady ? (
+          <main className="d2dash-main">
+            <div className="d2dash-card d2dash-empty">
+              <p>Loading your dashboard…</p>
+            </div>
+          </main>
+        ) : !user ? (
+          <main className="d2dash-main">
+            <div className="d2dash-card d2dash-empty">
+              <div className="d2dash-empty-icon"><LockIcon /></div>
+              <p>You need to log in to see your dashboard.</p>
+              <button className="d2dash-link-btn" type="button" onClick={() => openAuth('login')}>
+                Login to Continue
+              </button>
+            </div>
+          </main>
+        ) : (
+          <main className="d2dash-main d2dash-single-col">
+            <div className="d2dash-view-nav" role="tablist" aria-label="Dashboard sections">
+              {DASH_VIEWS.map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={view === item.key}
+                  className={`d2dash-view-pill${view === item.key ? ' active' : ''}`}
+                  onClick={() => setView(item.key)}
+                >
+                  <item.Icon />
+                  <span>{item.label}</span>
+                  {item.key === 'notifications' && unread > 0 && <span className="d2dash-menu-badge">{unread}</span>}
+                </button>
+              ))}
+              <button
+                type="button"
+                className="d2dash-view-pill d2dash-logout-pill"
+                onClick={handleLogout}
+              >
+                <LogoutIcon />
+                <span>Log Out</span>
+              </button>
+            </div>
 
-      <main className="d2dash-main d2dash-single-col">
-        <div className="d2dash-col-main">
-          {view === 'bookings' && <BookingsView firstName={firstName} data={bookings} />}
-          {view === 'notifications' && <NotificationsView />}
-          {view === 'addresses' && <AddressesView user={user} setUser={setUser} />}
-          {view === 'payments' && <PaymentsView data={bookings} />}
-          {view === 'reviews' && <ReviewsView data={bookings} />}
-          {view === 'settings' && <AccountSettings user={user} onSave={setUser} />}
-          {view === 'support' && (
-            <section className="d2dash-card">
-              <h3>Help &amp; Support</h3>
-              <a className="d2dash-row-btn" href="https://wa.me/918889633535" target="_blank" rel="noreferrer">
-                Chat on WhatsApp <span className="arrow">›</span>
-              </a>
-              <Link className="d2dash-row-btn" to="/faq">FAQs <span className="arrow">›</span></Link>
-              <Link className="d2dash-row-btn" to="/contact">Contact Us <span className="arrow">›</span></Link>
-            </section>
-          )}
-        </div>
-      </main>
+            <div className="d2dash-col-main">
+              {view === 'bookings' && <BookingsView firstName={firstName} data={bookings} />}
+              {view === 'notifications' && <NotificationsView onUnreadChange={setUnread} />}
+              {view === 'addresses' && <AddressesView user={user} setUser={setUser} />}
+              {view === 'payments' && <PaymentsView data={bookings} />}
+              {view === 'reviews' && <ReviewsView data={bookings} />}
+              {view === 'settings' && <AccountSettings user={user} onSave={setUser} onLogout={handleLogout} />}
+              {view === 'support' && (
+                <section className="d2dash-card">
+                  <h3>Help &amp; Support</h3>
+                  <a className="d2dash-row-btn" href="https://wa.me/918889633535" target="_blank" rel="noreferrer">
+                    Chat on WhatsApp <span className="arrow">›</span>
+                  </a>
+                  <Link className="d2dash-row-btn" to="/faq">FAQs <span className="arrow">›</span></Link>
+                  <Link className="d2dash-row-btn" to="/contact">Contact Us <span className="arrow">›</span></Link>
+                </section>
+              )}
+            </div>
+          </main>
+        )}
+      </div>
+      <AuthModal />
     </div>
   );
 }
