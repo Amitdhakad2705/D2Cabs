@@ -1,0 +1,393 @@
+/* Reusable Light/Dark theme tokens & overrides (driven by <html data-theme="dark">) */
+
+:root {
+  --d2-bg: #f6f6f5;
+  --d2-surface: #ffffff;
+  --d2-surface-2: #f5f7fa;
+  --d2-border: #e4e9ef;
+  --d2-text: #123a5c;
+  --d2-muted: #5b7285;
+}
+
+[data-theme='dark'] {
+  --d2-bg: #0b1622;
+  --d2-surface: #132234;
+  --d2-surface-2: #192b40;
+  --d2-border: #253b54;
+  --d2-text: #eaf2fa;
+  --d2-muted: #9eb3c7;
+  color-scheme: dark;
+}
+
+[data-theme='dark'] .d2-home-page {
+  --brand: #6eb3ea;
+  --brand-dark: #498cc4;
+  --accent: #6eb3ea;
+  --accent-dark: #498cc4;
+  --field-bg: #192b40;
+  --field-border: #253b54;
+  --text: #eaf2fa;
+  --muted: #9eb3c7;
+  --light-blue: #192b40;
+}
+
+/* ---------- Header Theme Toggle & Action Group ---------- */
+
+.faq-header .d2-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto !important;
+  flex-shrink: 0;
+}
+
+.faq-header .d2-header-actions .faq-header-cta-right {
+  margin-left: 0 !important;
+}
+
+.d2-theme-btn {
+  display: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  border: 1px solid var(--d2-border);
+  background: var(--d2-surface-2);
+  color: var(--d2-text);
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.d2-theme-btn svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+}
+
+@media (min-width: 1024px) {
+  .d2-theme-btn {
+    display: inline-flex;
+  }
+}
+
+.d2-mobile-theme-btn {
+  margin-top: 6px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  padding: 12px 14px;
+  border: 1px solid var(--d2-border);
+  border-radius: 10px;
+  background: var(--d2-surface-2);
+  color: var(--d2-text);
+  font-size: 0.85rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.d2-mobile-theme-btn svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+
+/* ---------- Dark Mode Global Surfaces ---------- */
+
+[data-theme='dark'] body,
+[data-theme='dark'] .d2-home-page,
+[data-theme='dark'] .d2-home-page .phone,
+[data-theme='dark'] .d2-home-page #d2Homepage,
+[data-theme='dark'] .d2-subpage,
+[data-theme='dark'] .d2dash {
+  background: var(--d2-bg) !important;
+  background-image: none !important;
+  color: var(--d2-text) !important;
+}
+
+[data-theme='dark'] .faq-header {
+  background: #0f1d2d !important;
+  border-bottom: 1px solid var(--d2-border) !important;
+}
+
+[data-theme='dark'] .faq-header .faq-header-logo {
+  color: var(--d2-text) !important;
+}
+
+[data-theme='dark'] .faq-header .faq-header-brand small,
+[data-theme='dark'] .faq-header .d2-desktop-links a {
+  color: var(--d2-muted) !important;
+}
+
+[data-theme='dark'] .faq-header .d2-desktop-links a:hover,
+[data-theme='dark'] .faq-header .d2-desktop-links a.active {
+  background: var(--d2-surface-2) !important;
+  color: #ffffff !important;
+}
+
+[data-theme='dark'] .faq-header-nav.d2-menu-open {
+  background: var(--d2-surface) !important;
+  border-color: var(--d2-border) !important;
+}
+
+[data-theme='dark'] .faq-header-nav.d2-menu-open a {
+  color: var(--d2-text) !important;
+}
+
+[data-theme='dark'] .faq-header-nav.d2-menu-open a.active {
+  background: var(--d2-surface-2) !important;
+}
+
+[data-theme='dark'] .faq-header-cta-right {
+  background: #235988 !important;
+  color: #ffffff !important;
+}
+
+/* ---------- Cards, Panels, Forms & Modals ---------- */
+
+[data-theme='dark'] .d2-home-page .card,
+[data-theme='dark'] .d2-home-page .d2-booking-stage > .card,
+[data-theme='dark'] .d2-home-page .results-card,
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-cab,
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-panel,
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-step,
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-faq,
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-faq details,
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-coverage-fresh,
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-coverage-fresh-bottom,
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-about-benefit,
+[data-theme='dark'] .d2-home-page .cab-card,
+[data-theme='dark'] .d2-home-page .trip-details-box,
+[data-theme='dark'] .d2-home-page .detail-box,
+[data-theme='dark'] .d2-home-page .payment-sticky-bar,
+[data-theme='dark'] .d2-home-page .modal-sheet,
+[data-theme='dark'] .d2-home-page .location-dropdown,
+[data-theme='dark'] .d2-subpage .d2-panel,
+[data-theme='dark'] .d2-subpage .d2-faq,
+[data-theme='dark'] .d2-subpage .need-help-card,
+[data-theme='dark'] .d2-subpage .why-tile,
+[data-theme='dark'] .d2-subpage #ourVisionSection .ov-card,
+[data-theme='dark'] .d2-subpage #ourVisionSection .ov-content,
+[data-theme='dark'] .d2dash-card,
+[data-theme='dark'] .d2dash-booking-card,
+[data-theme='dark'] .d2dash-view-pill,
+[data-theme='dark'] .d2dash-tab:not(.active),
+[data-theme='dark'] .d2-auth-card {
+  background: var(--d2-surface) !important;
+  background-image: none !important;
+  border-color: var(--d2-border) !important;
+  color: var(--d2-text) !important;
+}
+
+[data-theme='dark'] .d2-home-page .field,
+[data-theme='dark'] .d2-home-page .date-fields-row .datetime-field,
+[data-theme='dark'] .d2-home-page .tabs .tab:not(.active),
+[data-theme='dark'] .d2-home-page .trip-toggle button:not(.active),
+[data-theme='dark'] .d2-home-page .swap-btn,
+[data-theme='dark'] .d2-home-page .back-btn,
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-destination-pills span,
+[data-theme='dark'] .d2dash-field input,
+[data-theme='dark'] .d2dash-address-add select,
+[data-theme='dark'] .d2-subpage .d2-field,
+[data-theme='dark'] .d2-home-page .faq-category-strip .faq-cat:not(.active),
+[data-theme='dark'] .d2-subpage .faq-category-strip .faq-cat:not(.active),
+[data-theme='dark'] .d2-subpage .privacy-legal-note {
+  background: var(--d2-surface-2) !important;
+  background-image: none !important;
+  border-color: var(--d2-border) !important;
+  color: var(--d2-text) !important;
+}
+
+[data-theme='dark'] .d2-home-page input,
+[data-theme='dark'] .d2-home-page .dt-value,
+[data-theme='dark'] .d2-home-page .d2-heading,
+[data-theme='dark'] .d2-subpage .d2-heading,
+[data-theme='dark'] .d2-home-page .card-title,
+[data-theme='dark'] .d2-home-page .subheading,
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-cab-name,
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-cab-variant,
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-cab-price strong,
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-cab-price b,
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-proof strong,
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-coverage-fresh-side h3,
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-coverage-fresh-bottom span,
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-about-exact h3,
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-about-benefit strong,
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-step strong,
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-faq summary,
+[data-theme='dark'] .d2-subpage .d2-faq summary,
+[data-theme='dark'] .d2-subpage .d2-team-card h3,
+[data-theme='dark'] .d2-subpage .why-tile b,
+[data-theme='dark'] .d2-subpage .need-help-card strong,
+[data-theme='dark'] .d2-subpage .privacy-item h3,
+[data-theme='dark'] .d2-subpage .privacy-legal-note p,
+[data-theme='dark'] .d2-subpage #ourVisionSection .ov-copy h3,
+[data-theme='dark'] .d2-auth-title,
+[data-theme='dark'] .d2-auth-card input,
+[data-theme='dark'] .d2dash-booking-route .pickup,
+[data-theme='dark'] .d2dash-booking-route .drop,
+[data-theme='dark'] .d2dash-booking-driver strong {
+  color: var(--d2-text) !important;
+}
+
+[data-theme='dark'] .d2-home-page .d2-sub,
+[data-theme='dark'] .d2-home-page .field label,
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-cab-meta,
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-cab-meta b,
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-cab-meta small,
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-cab-price small,
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-proof span,
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-coverage-fresh-side p,
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-about-exact-copy > p,
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-step span,
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-faq details p,
+[data-theme='dark'] .d2-subpage .d2-faq details p,
+[data-theme='dark'] .d2-subpage .need-help-subheading,
+[data-theme='dark'] .d2-subpage .need-help-card small,
+[data-theme='dark'] .d2-subpage .why-tile span,
+[data-theme='dark'] .d2-subpage .d2-team-card span,
+[data-theme='dark'] .d2-subpage .privacy-intro p,
+[data-theme='dark'] .d2-subpage .privacy-item li,
+[data-theme='dark'] .d2-subpage #ourVisionSection .ov-copy p,
+[data-theme='dark'] .d2-auth-sub,
+[data-theme='dark'] .d2dash-sub,
+[data-theme='dark'] .d2dash-booking-info-row span {
+  color: var(--d2-muted) !important;
+}
+
+[data-theme='dark'] .d2-home-page .d2-heading::before,
+[data-theme='dark'] .d2-home-page .d2-heading::after,
+[data-theme='dark'] .d2-subpage .d2-heading::before,
+[data-theme='dark'] .d2-subpage .d2-heading::after {
+  background: #8cc2ee !important;
+}
+
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-faq details + details,
+[data-theme='dark'] .d2-subpage .d2-faq details + details {
+  border-top-color: var(--d2-border) !important;
+}
+
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-proof-icon,
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-about-benefit-icon {
+  background: #1f3c5a !important;
+  color: #eaf2fa !important;
+}
+
+/* Keep car photo stages soft-light so multiply blend mode never hides dark-blue cars */
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-cab-art,
+[data-theme='dark'] .d2-home-page .confirm-car-img-wrap,
+[data-theme='dark'] .d2-home-page .cab-image {
+  background: linear-gradient(155deg, #eef4fa, #dbe8f4) !important;
+}
+
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-cab-body {
+  background: var(--d2-surface) !important;
+  background-image: none !important;
+}
+
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-cab-meta,
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-cab-meta > span {
+  border-color: var(--d2-border) !important;
+}
+
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-cab-meta svg {
+  background: var(--d2-surface-2) !important;
+  border-color: var(--d2-border) !important;
+  stroke: #8cc2ee !important;
+}
+
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-coverage-fresh-map img {
+  filter: brightness(0) invert(0.92) !important;
+}
+
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-arrow,
+[data-theme='dark'] .d2-home-page .explore-btn,
+[data-theme='dark'] .d2-home-page .cab-select-btn,
+[data-theme='dark'] .d2-home-page .confirm-book-btn,
+[data-theme='dark'] .d2-home-page .modal-continue,
+[data-theme='dark'] .d2-home-page .psb-pay-now,
+[data-theme='dark'] .d2-home-page .back-btn,
+[data-theme='dark'] .d2-home-page .tabs .tab.active,
+[data-theme='dark'] .d2-home-page .trip-toggle button.active,
+[data-theme='dark'] .d2-home-page .details-tab.active,
+[data-theme='dark'] .d2-home-page .faq-category-strip .faq-cat.active,
+[data-theme='dark'] .d2-subpage .faq-category-strip .faq-cat.active {
+  background: #235988 !important;
+  border-color: #2f6ea4 !important;
+  color: #ffffff !important;
+}
+
+/* Booking Flow (Results, Confirm, Payment, Status) & Date/Time Modal Dark Mode */
+[data-theme='dark'] .d2-home-page .confirm-car-card,
+[data-theme='dark'] .d2-home-page .confirm-info-box,
+[data-theme='dark'] .d2-home-page .details-panel,
+[data-theme='dark'] .d2-home-page .icon-field,
+[data-theme='dark'] .d2-home-page .gender-option,
+[data-theme='dark'] .d2-home-page .addon-chip,
+[data-theme='dark'] .d2-home-page .modal-summary,
+[data-theme='dark'] .d2-home-page .edit-booking-btn,
+[data-theme='dark'] .d2-home-page .details-tab:not(.active),
+[data-theme='dark'] .d2-home-page .psb-pay-option.active {
+  background: var(--d2-surface-2) !important;
+  border-color: var(--d2-border) !important;
+  color: var(--d2-text) !important;
+}
+
+[data-theme='dark'] .d2-home-page .modal-header,
+[data-theme='dark'] .d2-home-page .modal-divider,
+[data-theme='dark'] .d2-home-page .details-item + .details-item {
+  border-color: var(--d2-border) !important;
+  background-color: transparent !important;
+}
+
+[data-theme='dark'] .d2-home-page .modal-divider {
+  background: var(--d2-border) !important;
+}
+
+[data-theme='dark'] .d2-home-page .modal-header h2,
+[data-theme='dark'] .d2-home-page .modal-summary label,
+[data-theme='dark'] .d2-home-page .modal-summary .ms-dt,
+[data-theme='dark'] .d2-home-page .wheel-item.selected,
+[data-theme='dark'] .d2-home-page .icon-field-input input,
+[data-theme='dark'] .d2-home-page .addon-chip-title,
+[data-theme='dark'] .d2-home-page .confirmation-title,
+[data-theme='dark'] .d2-home-page .pending-title {
+  color: var(--d2-text) !important;
+}
+
+[data-theme='dark'] .d2-home-page .wheel-item,
+[data-theme='dark'] .d2-home-page .icon-field-input label,
+[data-theme='dark'] .d2-home-page .addon-chip-desc,
+[data-theme='dark'] .d2-home-page .pending-copy {
+  color: var(--d2-muted) !important;
+}
+
+[data-theme='dark'] .d2-home-page .modal-close,
+[data-theme='dark'] .d2-home-page .wheel-highlight {
+  background: var(--d2-surface-2) !important;
+  color: var(--d2-text) !important;
+}
+
+[data-theme='dark'] .d2-home-page .circle-avatar {
+  background: #e9f1f7 !important;
+  border-color: var(--d2-border) !important;
+}
+
+[data-theme='dark'] .d2-home-page .confirm-rating-badge {
+  background: rgba(19, 34, 52, 0.92) !important;
+  border: 1px solid var(--d2-border) !important;
+}
+
+[data-theme='dark'] .d2-home-page .confirm-rating-badge .rating-num {
+  color: var(--d2-text) !important;
+}
+
+[data-theme='dark'] .d2-home-page .spec-icon-circle,
+[data-theme='dark'] .d2-home-page .details-icon {
+  background: #1f3c5a !important;
+  border-color: #2f6ea4 !important;
+  color: #eaf2fa !important;
+}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 
 const NAV_LINKS = [
   { to: '/', label: 'Home' },
@@ -10,8 +11,35 @@ const NAV_LINKS = [
   { to: '/contact', label: 'Contact' },
 ];
 
+function ThemeIcon({ theme }) {
+  if (theme === 'dark') {
+    return (
+      <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4.5" stroke="currentColor" strokeWidth="2" />
+        <path
+          d="M12 2v2.5M12 19.5V22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2 12h2.5M19.5 12H22M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeWidth="2"
+        />
+      </svg>
+    );
+  }
+  return (
+    <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
+      <path
+        d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"
+        stroke="currentColor"
+        strokeLinejoin="round"
+        strokeWidth="2"
+      />
+    </svg>
+  );
+}
+
 export default function Navbar() {
   const { user, openAuth } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -118,53 +146,65 @@ export default function Navbar() {
           <small>DRIVE TO COMFORT</small>
         </Link>
 
-        <button
-          aria-label={user ? 'My Account' : 'Login or Sign up'}
-          className={`faq-header-cta-right${user ? ' is-logged-in' : ''}`}
-          id="authBtn"
-          title={user ? user.name || 'My Account' : 'Login'}
-          type="button"
-          onClick={() => {
-            setMenuOpen(false);
-            if (user) {
-              navigate('/dashboard');
-            } else {
-              openAuth('login');
-            }
-          }}
-        >
-          {user ? (
-            <svg aria-hidden="true" className="d2-account-icon" fill="none" viewBox="0 0 24 24">
-              <circle cx="12" cy="8.5" r="4" stroke="currentColor" strokeWidth="2.1" />
-              <path
-                d="M4.5 20c0-3.6 3.36-6.2 7.5-6.2s7.5 2.6 7.5 6.2"
-                stroke="currentColor"
-                strokeLinecap="round"
-                strokeWidth="2.1"
-              />
-            </svg>
-          ) : (
-            <>
-              <svg aria-hidden="true" className="d2-login-icon" fill="none" viewBox="0 0 24 24">
+        <div className="d2-header-actions">
+          <button
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            className="d2-theme-btn"
+            title={theme === 'dark' ? 'Light Mode' : 'Dark Mode'}
+            type="button"
+            onClick={toggleTheme}
+          >
+            <ThemeIcon theme={theme} />
+          </button>
+
+          <button
+            aria-label={user ? 'My Account' : 'Login or Sign up'}
+            className={`faq-header-cta-right${user ? ' is-logged-in' : ''}`}
+            id="authBtn"
+            title={user ? user.name || 'My Account' : 'Login'}
+            type="button"
+            onClick={() => {
+              setMenuOpen(false);
+              if (user) {
+                navigate('/dashboard');
+              } else {
+                openAuth('login');
+              }
+            }}
+          >
+            {user ? (
+              <svg aria-hidden="true" className="d2-account-icon" fill="none" viewBox="0 0 24 24">
+                <circle cx="12" cy="8.5" r="4" stroke="currentColor" strokeWidth="2.1" />
                 <path
-                  d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"
+                  d="M4.5 20c0-3.6 3.36-6.2 7.5-6.2s7.5 2.6 7.5 6.2"
                   stroke="currentColor"
                   strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2.1"
-                />
-                <path
-                  d="M10 17l5-5-5-5M15 12H3"
-                  stroke="currentColor"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
                   strokeWidth="2.1"
                 />
               </svg>
-              <span>Login</span>
-            </>
-          )}
-        </button>
+            ) : (
+              <>
+                <svg aria-hidden="true" className="d2-login-icon" fill="none" viewBox="0 0 24 24">
+                  <path
+                    d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"
+                    stroke="currentColor"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2.1"
+                  />
+                  <path
+                    d="M10 17l5-5-5-5M15 12H3"
+                    stroke="currentColor"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2.1"
+                  />
+                </svg>
+                <span>Login</span>
+              </>
+            )}
+          </button>
+        </div>
 
         <nav
           ref={navRef}
@@ -195,6 +235,10 @@ export default function Navbar() {
               My Account
             </Link>
           )}
+          <button className="d2-mobile-theme-btn" type="button" onClick={toggleTheme}>
+            <ThemeIcon theme={theme} />
+            <span>{theme === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>
+          </button>
         </nav>
       </header>
     </>

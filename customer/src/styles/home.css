@@ -6676,6 +6676,14 @@
     border-radius: 22px !important;
     max-height: 88vh !important;
   }
+  .d2-home-page .modal-overlay {
+    align-items: center !important;
+    padding: 24px !important;
+  }
+  .d2-home-page .modal-sheet {
+    border-radius: 24px !important;
+    max-width: 480px !important;
+  }
   .d2-home-page .phone:not(.d2-non-home-phone) {
     padding-top: 78px !important;
   }
