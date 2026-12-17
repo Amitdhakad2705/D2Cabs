@@ -13,10 +13,12 @@ import bookingRoutes from './routes/booking.routes.js';
 import cabRoutes from './routes/cab.routes.js';
 import configRoutes from './routes/config.routes.js';
 import fareRoutes from './routes/fare.routes.js';
+import locationRoutes from './routes/location.routes.js';
 import notificationRoutes from './routes/notification.routes.js';
 import paymentRoutes from './routes/payment.routes.js';
 import { razorpayWebhook } from './controllers/payment.controller.js';
 import { ApiError } from './utils/ApiError.js';
+import { isAllowedOrigin } from './utils/corsOrigin.js';
 
 const app = express();
 
@@ -27,7 +29,9 @@ app.use(
   cors({
     origin(origin, callback) {
       // No Origin header = Postman / server-to-server (e.g. Razorpay webhook later).
-      if (!origin || env.clientUrls.includes(origin)) return callback(null, true);
+      if (isAllowedOrigin(origin, { isProd: env.isProd, clientUrls: env.clientUrls })) {
+        return callback(null, true);
+      }
       callback(new ApiError(403, 'This origin is not allowed.'));
     },
     credentials: true, // lets the browser send the httpOnly login cookie
@@ -45,6 +49,7 @@ app.use('/api/auth', authRoutes); // customer: register, login, logout, me
 app.use('/api/admin/auth', adminAuthRoutes); // admin: login, logout, me
 app.use('/api/cabs', cabRoutes); // public: active cabs
 app.use('/api/fare', fareRoutes); // public: fare quote (server-side pricing)
+app.use('/api/locations', locationRoutes); // public: location autocomplete proxy
 app.use('/api/admin/cabs', adminCabRoutes); // admin: manage cabs + pricing
 app.use('/api/admin/drivers', adminDriverRoutes); // admin: manage drivers
 app.use('/api/admin', adminRoutes); // admin: dashboard, bookings, payments, customers, feedback, notifications, settings, reports

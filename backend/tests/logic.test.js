@@ -3,6 +3,7 @@ import test from 'node:test';
 import { BOOKING_STATUS, BOOKING_TRANSITIONS } from '../src/constants.js';
 import { assertTransition } from '../src/services/transitions.js';
 import { detectServiceType } from '../src/services/geo.service.js';
+import { isAllowedOrigin } from '../src/utils/corsOrigin.js';
 import { isString, normalizeEmail, normalizePhone, validatePassword } from '../src/utils/validators.js';
 
 const p = (latitude, longitude) => ({ latitude, longitude });
@@ -45,4 +46,16 @@ test('validators reject injection objects and bad values', () => {
   assert.equal(validatePassword('short'), false);
   assert.equal(validatePassword('long-enough-1'), true);
   assert.equal(validatePassword('x'.repeat(73)), false);
+});
+
+test('CORS allows localhost/127.0.0.1 in development and enforces CLIENT_URLS in production', () => {
+  const clientUrls = ['http://localhost:3000', 'http://localhost:3001'];
+  assert.equal(isAllowedOrigin(undefined, { isProd: false, clientUrls }), true);
+  assert.equal(isAllowedOrigin('http://localhost:3003', { isProd: false, clientUrls }), true);
+  assert.equal(isAllowedOrigin('http://127.0.0.1:5173', { isProd: false, clientUrls }), true);
+  assert.equal(isAllowedOrigin('https://evil.example', { isProd: false, clientUrls }), false);
+
+  assert.equal(isAllowedOrigin('http://localhost:3001', { isProd: true, clientUrls }), true);
+  assert.equal(isAllowedOrigin('http://localhost:3003', { isProd: true, clientUrls }), false);
+  assert.equal(isAllowedOrigin('https://evil.example', { isProd: true, clientUrls }), false);
 });

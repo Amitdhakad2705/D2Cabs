@@ -25,6 +25,7 @@ export const registerLimiter = make(
 
 // Fare quotes call the routing service, so keep them limited per IP.
 export const quoteLimiter = make(60 * 1000, 30, 'Too many fare requests. Please wait a minute and try again.');
+export const locationLimiter = make(60 * 1000, 60, 'Too many location searches. Please wait a moment and try again.');
 
 export const bookingLimiter = make(60 * 60 * 1000, 20, 'Too many booking requests. Please try again later.');
 export const forgotLimiter = make(15 * 60 * 1000, 5, 'Too many OTP requests. Please try again after 15 minutes.');
