@@ -7,7 +7,7 @@ const INDORE_CITY_RADIUS_KM = 20;
 const INDORE_AIRPORT = { lat: 22.7218, lon: 75.8011 }; // Devi Ahilyabai Holkar Airport
 const INDORE_AIRPORT_RADIUS_KM = 3;
 
-export function haversineKm(lat1, lon1, lat2, lon2) {
+function haversineKm(lat1, lon1, lat2, lon2) {
   const R = 6371;
   const rad = (d) => (d * Math.PI) / 180;
   const dLat = rad(lat2 - lat1);

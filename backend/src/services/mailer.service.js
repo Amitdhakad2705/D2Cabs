@@ -15,8 +15,6 @@ if (configured) {
   console.warn('WARNING: SMTP is not configured. Forgot-password OTP and emails will NOT be delivered.');
 }
 
-export const mailConfigured = configured;
-
 /** Never throws: a failed email must not break a booking. Returns true if sent. */
 export async function sendMail({ to, subject, text }) {
   if (!to) return false;

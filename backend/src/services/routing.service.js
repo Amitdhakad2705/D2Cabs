@@ -33,9 +33,6 @@ export async function getRoadRoute(from, to) {
   const url =
     `${env.osrmBaseUrl}/route/v1/driving/` +
     `${from.longitude},${from.latitude};${to.longitude},${to.latitude}?overview=false`;
-   console.log("OSRM URL:", url);
-   console.log("FROM:", from);
-   console.log("TO:", to);
   let res;
   try {
     res = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
