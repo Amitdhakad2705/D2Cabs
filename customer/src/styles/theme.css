@@ -561,3 +561,69 @@
   border-color: var(--d2-border) !important;
   color: var(--d2-text) !important;
 }
+
+/* Date Calendar & Time Picker Dark Mode */
+[data-theme='dark'] .d2-home-page .modal-header,
+[data-theme='dark'] .d2-home-page .modal-divider {
+  border-color: var(--d2-border) !important;
+}
+[data-theme='dark'] .d2-home-page .modal-divider {
+  background: var(--d2-border) !important;
+}
+[data-theme='dark'] .d2-home-page .wheel-label,
+[data-theme='dark'] .d2-home-page .wheel-step-btn,
+[data-theme='dark'] .d2-home-page .d2-cal-weekdays span {
+  color: var(--d2-muted) !important;
+}
+[data-theme='dark'] .d2-home-page .wheel-step-btn:hover {
+  background: var(--d2-surface-2) !important;
+  color: var(--d2-text) !important;
+}
+[data-theme='dark'] .d2-home-page .wheel-highlight {
+  background: var(--d2-surface-2) !important;
+  border-color: #2c4a6b !important;
+}
+[data-theme='dark'] .d2-home-page .wheel-item {
+  color: #6b8197 !important;
+}
+[data-theme='dark'] .d2-home-page .wheel-item.selected,
+[data-theme='dark'] .d2-home-page .d2-cal-month,
+[data-theme='dark'] .d2-home-page .modal-summary label,
+[data-theme='dark'] .d2-home-page .modal-summary .ms-dt {
+  color: var(--d2-text) !important;
+}
+[data-theme='dark'] .d2-home-page .modal-summary {
+  background: var(--d2-surface-2) !important;
+  border-color: #2f6ea4 !important;
+}
+[data-theme='dark'] .d2-home-page .modal-summary .ms-day {
+  color: var(--d2-muted) !important;
+}
+[data-theme='dark'] .d2-home-page .d2-cal-chip,
+[data-theme='dark'] .d2-home-page .d2-cal-nav-btn {
+  background: var(--d2-surface-2) !important;
+  border-color: var(--d2-border) !important;
+  color: var(--d2-text) !important;
+}
+[data-theme='dark'] .d2-home-page .d2-cal-chip.active {
+  background: #235988 !important;
+  border-color: #2f6ea4 !important;
+  color: #ffffff !important;
+}
+[data-theme='dark'] .d2-home-page .d2-cal-day {
+  color: var(--d2-text) !important;
+}
+[data-theme='dark'] .d2-home-page .d2-cal-day:hover:not(:disabled):not(.selected) {
+  background: var(--d2-surface-2) !important;
+}
+[data-theme='dark'] .d2-home-page .d2-cal-day.today:not(.selected) {
+  border-color: #4f92cc !important;
+  color: #8cc4f8 !important;
+}
+[data-theme='dark'] .d2-home-page .d2-cal-day.selected {
+  background: #235988 !important;
+  color: #ffffff !important;
+}
+[data-theme='dark'] .d2-home-page .d2-cal-day:disabled {
+  color: #425569 !important;
+}

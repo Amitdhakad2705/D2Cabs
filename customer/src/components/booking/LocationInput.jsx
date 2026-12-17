@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { FALLBACK_LOCATIONS, searchLocations } from '../../data/cabs';
+import { matchFallbackLocations, searchLocations } from '../../data/cabs';
 
 export default function LocationInput({
   id,
@@ -32,14 +32,9 @@ export default function LocationInput({
   }, []);
 
   function showFallback(val) {
-    const matches = FALLBACK_LOCATIONS.filter((c) => c.toLowerCase().includes(val.toLowerCase())).slice(0, 6);
-    if (matches.length) {
-      setItems(matches.map((m) => ({ label: m })));
-      setOpen(true);
-    } else {
-      setItems([]);
-      setOpen(false);
-    }
+    const matches = matchFallbackLocations(val);
+    setItems(matches);
+    setOpen(matches.length > 0);
   }
 
   function handleInput(e) {
@@ -55,14 +50,16 @@ export default function LocationInput({
       return;
     }
 
+    const fallback = matchFallbackLocations(trimmed);
     if (trimmed.length < 3) {
-      showFallback(trimmed);
+      setItems(fallback);
+      setOpen(fallback.length > 0);
       return;
     }
 
     const myReq = ++reqIdRef.current;
     setSearching(true);
-    setItems([]);
+    setItems(fallback);
     setOpen(true);
 
     timerRef.current = setTimeout(async () => {
@@ -81,7 +78,7 @@ export default function LocationInput({
         setSearching(false);
         showFallback(trimmed);
       }
-    }, 350);
+    }, 300);
   }
 
   async function handleSelect(item) {
@@ -134,12 +131,17 @@ export default function LocationInput({
       {open && (
         <div className="suggestions show">
           {searching && <div style={{ cursor: 'default', color: '#8a8a8e' }}>Searching…</div>}
-          {!searching &&
-            items.map((item, idx) => (
-              <div key={`${item.label}-${idx}`} onClick={() => handleSelect(item)}>
-                {item.label}
-              </div>
-            ))}
+          {items.map((item, idx) => (
+            <div
+              key={`${item.label}-${idx}`}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                handleSelect(item);
+              }}
+            >
+              {item.label}
+            </div>
+          ))}
         </div>
       )}
     </div>

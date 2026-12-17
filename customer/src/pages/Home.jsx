@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
-import { ADDON_PRICES, CAB_CATALOG } from '../data/cabs';
+import { ADDON_PRICES, CAB_CATALOG, resolveLocationText } from '../data/cabs';
 import {
   daysBetweenISO,
   formatDateDisplay,
@@ -334,16 +334,46 @@ export default function Home() {
     }
     if (!valid) return;
 
-    if (!Number.isFinite(fromLoc.lat) || !Number.isFinite(fromLoc.lon) || !Number.isFinite(toLoc.lat) || !Number.isFinite(toLoc.lon)) {
-      setLocError('Please select pickup and drop locations from the suggestions.');
-      return;
-    }
-
     if (isRound && endDate <= startDate) {
       setDateError('Trip end date and time must be after trip start.');
       return;
     }
 
+    setFindingCabs(true);
+    const seq = ++quoteSeqRef.current;
+
+    let resolvedFrom = fromLoc;
+    let resolvedTo = toLoc;
+    if (!Number.isFinite(resolvedFrom.lat) || !Number.isFinite(resolvedFrom.lon)) {
+      const hit = await resolveLocationText(from);
+      if (seq !== quoteSeqRef.current) return;
+      if (hit) {
+        resolvedFrom = hit;
+        setFromLoc(hit);
+      }
+    }
+    if (!Number.isFinite(resolvedTo.lat) || !Number.isFinite(resolvedTo.lon)) {
+      const hit = await resolveLocationText(to);
+      if (seq !== quoteSeqRef.current) return;
+      if (hit) {
+        resolvedTo = hit;
+        setToLoc(hit);
+      }
+    }
+
+    if (
+      !Number.isFinite(resolvedFrom.lat) ||
+      !Number.isFinite(resolvedFrom.lon) ||
+      !Number.isFinite(resolvedTo.lat) ||
+      !Number.isFinite(resolvedTo.lon)
+    ) {
+      setFindingCabs(false);
+      setLocError('Please select pickup and drop locations from the suggestions.');
+      return;
+    }
+
+    const finalFrom = resolvedFrom.label.trim();
+    const finalTo = resolvedTo.label.trim();
     const startISO = localDateISO(startDate);
     const startTimeStr = formatTime24(startDate);
     const returnDateISO = isRound ? localDateISO(endDate) : null;
@@ -353,30 +383,28 @@ export default function Home() {
 
     const sameTrip =
       quoteData &&
-      bookingInfo.from === from &&
-      bookingInfo.to === to &&
-      bookingInfo.fromLat === fromLoc.lat &&
-      bookingInfo.fromLon === fromLoc.lon &&
-      bookingInfo.toLat === toLoc.lat &&
-      bookingInfo.toLon === toLoc.lon &&
+      bookingInfo.from === finalFrom &&
+      bookingInfo.to === finalTo &&
+      bookingInfo.fromLat === resolvedFrom.lat &&
+      bookingInfo.fromLon === resolvedFrom.lon &&
+      bookingInfo.toLat === resolvedTo.lat &&
+      bookingInfo.toLon === resolvedTo.lon &&
       bookingInfo.tripType === tripTypeUpper &&
       bookingInfo.distanceKm != null &&
       bookingInfo.quoteDays === quoteDaysNow;
 
     if (sameTrip) {
+      setFindingCabs(false);
       setBookingInfo((prev) => ({ ...prev, dateISO: startISO, timeStr: startTimeStr }));
       setScreen('results');
       return;
     }
 
-    setFindingCabs(true);
-    const seq = ++quoteSeqRef.current;
-
     try {
       const q = await api.post('/fare/quote', {
         tripType: isRound ? 'round_trip' : 'one_way',
-        pickup: { latitude: fromLoc.lat, longitude: fromLoc.lon },
-        drop: { latitude: toLoc.lat, longitude: toLoc.lon },
+        pickup: { latitude: resolvedFrom.lat, longitude: resolvedFrom.lon },
+        drop: { latitude: resolvedTo.lat, longitude: resolvedTo.lon },
         journeyDate: startISO,
         returnDate: isRound ? returnDateISO : undefined,
       });
@@ -392,12 +420,12 @@ export default function Home() {
         ...prev,
         tripType: tripTypeUpper,
         serviceType: String(q.serviceType || 'outstation').toUpperCase(),
-        from,
-        to,
-        fromLat: fromLoc.lat,
-        fromLon: fromLoc.lon,
-        toLat: toLoc.lat,
-        toLon: toLoc.lon,
+        from: finalFrom,
+        to: finalTo,
+        fromLat: resolvedFrom.lat,
+        fromLon: resolvedFrom.lon,
+        toLat: resolvedTo.lat,
+        toLon: resolvedTo.lon,
         dateISO: startISO,
         timeStr: startTimeStr,
         returnDateISO,
@@ -607,8 +635,14 @@ export default function Home() {
                         label="From"
                         placeholder={FROM_PLACEHOLDERS[serviceTab]}
                         value={fromLoc.label}
-                        onChangeText={(txt) => setFromLoc({ label: txt, lat: null, lon: null })}
-                        onSelectLocation={(label, lat, lon) => setFromLoc({ label, lat, lon })}
+                        onChangeText={(txt) => {
+                          setLocError('');
+                          setFromLoc({ label: txt, lat: null, lon: null });
+                        }}
+                        onSelectLocation={(label, lat, lon) => {
+                          setLocError('');
+                          setFromLoc({ label, lat, lon });
+                        }}
                         onToast={showToast}
                       />
                       <LocationInput
@@ -616,8 +650,14 @@ export default function Home() {
                         label="To"
                         placeholder="Enter Drop Location"
                         value={toLoc.label}
-                        onChangeText={(txt) => setToLoc({ label: txt, lat: null, lon: null })}
-                        onSelectLocation={(label, lat, lon) => setToLoc({ label, lat, lon })}
+                        onChangeText={(txt) => {
+                          setLocError('');
+                          setToLoc({ label: txt, lat: null, lon: null });
+                        }}
+                        onSelectLocation={(label, lat, lon) => {
+                          setLocError('');
+                          setToLoc({ label, lat, lon });
+                        }}
                         onToast={showToast}
                       />
                       <div className="swap-btn" id="swapBtn" title="Swap locations" onClick={handleSwapLocations}>
@@ -630,7 +670,7 @@ export default function Home() {
 
                   <div className="d2-form-col-dates">
                     <div className="date-fields-row" id="dateFieldsRow">
-                      <div className="field datetime-field" id="dateBox" onClick={() => setWheelModal('start')}>
+                      <div className="field datetime-field" id="dateBox" onClick={() => setWheelModal('startDate')}>
                         <svg className="dt-icon" fill="none" height="22" viewBox="0 0 24 24" width="22">
                           <rect height="17" rx="3" stroke="currentColor" strokeWidth="1.9" width="18" x="3" y="4.5" />
                           <path d="M8 2.5V6.5M16 2.5V6.5M3 10H21" stroke="currentColor" strokeLinecap="round" strokeWidth="1.9" />
@@ -641,7 +681,7 @@ export default function Home() {
                         </div>
                       </div>
 
-                      <div className="field datetime-field" id="timeBox" onClick={() => setWheelModal('start')}>
+                      <div className="field datetime-field" id="timeBox" onClick={() => setWheelModal('startTime')}>
                         <svg className="dt-icon" fill="none" height="22" viewBox="0 0 24 24" width="22">
                           <circle cx="12" cy="12" r="9.2" stroke="currentColor" strokeWidth="1.9" />
                           <path d="M12 7V12L15.2 14.2" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.9" />
@@ -789,11 +829,12 @@ export default function Home() {
       <DateTimeWheelModal
         minDate={startDate}
         mode={wheelModal}
-        value={wheelModal === 'start' ? startDate : endDate}
+        value={wheelModal === 'startDate' || wheelModal === 'startTime' ? startDate : endDate}
         onClose={() => setWheelModal(null)}
         onConfirm={(pickedDate) => {
-          if (wheelModal === 'start') {
+          if (wheelModal === 'startDate' || wheelModal === 'startTime') {
             setStartDate(pickedDate);
+            setDateError('');
             if (endDate <= pickedDate) {
               const nextEnd = new Date(pickedDate);
               nextEnd.setHours(nextEnd.getHours() + 1);
