@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import '../styles/dashboard.css';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { CAB_CATALOG, searchLocations } from '../data/cabs';
 import Navbar from '../components/Navbar';
 import AuthModal from '../components/AuthModal';
 import {
@@ -48,6 +49,96 @@ const fmtTime = (hhmm) => {
 };
 const tripLabel = (b) => `${b.serviceType[0].toUpperCase()}${b.serviceType.slice(1)} · ${b.tripType === 'round_trip' ? 'Round Trip' : 'One Way'}`;
 
+const SHORT_STEPS = ['Requested', 'Confirmed', 'Driver', 'Started', 'Done'];
+
+function findCabImage(cabObj) {
+  if (!cabObj) return '';
+  const name = String(cabObj.name || '').toLowerCase();
+  const key = String(cabObj.key || '').toLowerCase();
+  const match = CAB_CATALOG.find((c) => c.key === key || c.name.toLowerCase() === name || name.includes(c.shortName.toLowerCase()));
+  return match?.circleImg || match?.homeImg || '';
+}
+
+function handoffBookingLocations(fromLoc, toLoc, navigate) {
+  localStorage.setItem(
+    'd2cabsPendingLocations',
+    JSON.stringify({
+      fromLabel: fromLoc.address || fromLoc.label || '',
+      fromLat: fromLoc.latitude ?? fromLoc.lat ?? null,
+      fromLon: fromLoc.longitude ?? fromLoc.lon ?? null,
+      toLabel: toLoc.address || toLoc.label || '',
+      toLat: toLoc.latitude ?? toLoc.lat ?? null,
+      toLon: toLoc.longitude ?? toLoc.lon ?? null,
+    })
+  );
+  navigate('/#homeScreen');
+}
+
+function ReceiptModal({ booking: b, onClose }) {
+  useEffect(() => {
+    if (!b) return undefined;
+    function onKeyDown(e) {
+      if (e.key === 'Escape') onClose();
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [b, onClose]);
+
+  if (!b) return null;
+  const drv = b.driverSnapshot && b.driverSnapshot.name ? b.driverSnapshot : null;
+
+  return (
+    <div
+      aria-modal="true"
+      className="d2dash-receipt-overlay"
+      role="dialog"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="d2dash-receipt-modal">
+        <div className="d2dash-receipt-head">
+          <div>
+            <strong>D2Cabs Trip Receipt</strong>
+            <span>Booking ID: {b.bookingId}</span>
+          </div>
+          <button aria-label="Close receipt" className="d2dash-receipt-close" type="button" onClick={onClose}>
+            ✕
+          </button>
+        </div>
+
+        <div className="d2dash-receipt-body">
+          <div className="d2dash-receipt-row"><span>Journey</span><b>{tripLabel(b)}</b></div>
+          <div className="d2dash-receipt-row"><span>Date &amp; Time</span><b>{fmtDate(b.journeyDate)}, {fmtTime(b.journeyTime)}</b></div>
+          <div className="d2dash-receipt-row"><span>Pickup</span><b>{b.pickup.address}</b></div>
+          <div className="d2dash-receipt-row"><span>Drop</span><b>{b.drop.address}</b></div>
+          <div className="d2dash-receipt-row"><span>Cab</span><b>{b.cabId ? `${b.cabId.name} (${b.cabId.category})` : '—'}</b></div>
+          {drv && <div className="d2dash-receipt-row"><span>Driver</span><b>{drv.name}{drv.vehicleNumber ? ` · ${drv.vehicleNumber}` : ''}</b></div>}
+
+          <div className="d2dash-receipt-divider" />
+
+          <div className="d2dash-receipt-row"><span>Trip Fare ({b.fare.distanceKm} km)</span><b>{inr(b.fare.baseFare)}</b></div>
+          {b.fare.driverAllowance > 0 && <div className="d2dash-receipt-row"><span>Driver Allowance</span><b>{inr(b.fare.driverAllowance)}</b></div>}
+          {b.fare.addonAmount > 0 && <div className="d2dash-receipt-row"><span>Add-ons</span><b>{inr(b.fare.addonAmount)}</b></div>}
+          {b.fare.gst > 0 && <div className="d2dash-receipt-row"><span>GST</span><b>{inr(b.fare.gst)}</b></div>}
+          <div className="d2dash-receipt-row"><span>Paid so far</span><b>{inr(b.paidAmount)}</b></div>
+          <div className="d2dash-receipt-row"><span>Balance due</span><b>{inr(b.balanceDue)}</b></div>
+          <div className="d2dash-receipt-row d2dash-receipt-total"><span>Total Fare</span><b>{inr(b.fare.finalAmount)}</b></div>
+        </div>
+
+        <div className="d2dash-receipt-actions">
+          <button className="d2dash-update-btn" type="button" onClick={() => window.print()}>
+            Print / Save PDF
+          </button>
+          <button className="cancel-btn" type="button" onClick={onClose}>
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /* ---------------- Booking card ---------------- */
 
 function RatingForm({ bookingId, onDone }) {
@@ -92,14 +183,16 @@ function RatingForm({ bookingId, onDone }) {
   );
 }
 
-function BookingCard({ booking: b, group, rating, onChanged }) {
+function BookingCard({ booking: b, group, rating, onChanged, onViewReceipt, onRebook }) {
   const [showFare, setShowFare] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const drv = b.driverSnapshot && b.driverSnapshot.name ? b.driverSnapshot : null;
+  const cabImg = findCabImage(b.cabId);
   const step = STEP_INDEX[b.bookingStatus];
   const lastNote = (b.statusHistory || []).slice(-1)[0]?.note;
   const canPay = PAYABLE.includes(b.bookingStatus) && b.balanceDue > 0;
+  const showReceipt = b.paidAmount > 0 || b.bookingStatus === 'COMPLETED';
   const payLabel = b.paidAmount > 0 ? `Pay balance ${inr(b.balanceDue)}` : `Pay ${inr((b.fare.finalAmount * b.payPercent) / 100)} now`;
 
   async function cancel() {
@@ -122,10 +215,18 @@ function BookingCard({ booking: b, group, rating, onChanged }) {
       {b.bookingStatus === 'COMPLETED' && <span className="d2dash-booking-tag completed">Completed</span>}
 
       <div className="d2dash-booking-top">
-        <div className="d2dash-avatar">{drv ? drv.name.trim().charAt(0).toUpperCase() : '?'}</div>
+        {cabImg ? (
+          <div className="d2dash-cab-thumb">
+            <img alt={b.cabId?.name || 'Cab'} src={cabImg} />
+          </div>
+        ) : (
+          <div className="d2dash-avatar">{drv ? drv.name.trim().charAt(0).toUpperCase() : '?'}</div>
+        )}
         <div className="d2dash-booking-driver">
-          <strong>{drv ? drv.name : 'Driver not assigned yet'}</strong>
-          <span>Booking ID: {b.bookingId}</span>
+          <strong>{b.cabId ? b.cabId.name : drv ? drv.name : 'Cab Booking'}</strong>
+          <span>
+            {drv ? `${drv.name} · ` : ''}ID: {b.bookingId}
+          </span>
         </div>
         {rating && (
           <div className="d2dash-booking-rating">
@@ -140,13 +241,16 @@ function BookingCard({ booking: b, group, rating, onChanged }) {
       </div>
 
       {step !== undefined && (
-        <ul className="d2dash-steps">
-          {STEPS.map((label, i) => (
-            <li key={label} className={i <= step ? 'done' : ''}>
-              {i <= step ? '✓' : '○'} {i === 2 && b.bookingStatus === 'DRIVER_ON_THE_WAY' ? 'Driver On The Way' : label}
-            </li>
+        <div aria-label="Booking progress" className="d2dash-stepper">
+          {SHORT_STEPS.map((label, i) => (
+            <div key={label} className={`d2dash-stepper-step${i < step ? ' done' : i === step ? ' active' : ''}`} title={STEPS[i]}>
+              <span className="d2dash-stepper-dot">{i <= step ? '✓' : i + 1}</span>
+              <span className="d2dash-stepper-label">
+                {i === 2 && b.bookingStatus === 'DRIVER_ON_THE_WAY' ? 'On Way' : label}
+              </span>
+            </div>
           ))}
-        </ul>
+        </div>
       )}
       {b.bookingStatus === 'REJECTED' && lastNote && <p className="d2dash-note">Reason: {lastNote}</p>}
 
@@ -190,22 +294,29 @@ function BookingCard({ booking: b, group, rating, onChanged }) {
 
       {err && <p className="d2dash-form-error">{err}</p>}
 
-      {group === 'active' && drv && (
+      {(group === 'active' || group === 'upcoming' || showReceipt || group === 'completed' || group === 'cancelled') && (
         <div className="d2dash-booking-actions">
-          <a className="icon-btn call-btn" href={`tel:${drv.phone}`} aria-label="Call driver">
-            <PhoneIcon /> Call driver
-          </a>
-          {canPay && <Link className="track-btn" to={`/?pay=${b.bookingId}`}>{payLabel}</Link>}
-        </div>
-      )}
-      {group === 'upcoming' && (
-        <div className="d2dash-booking-actions">
-          {CANCELLABLE.includes(b.bookingStatus) && (
+          {group === 'active' && drv && (
+            <a className="icon-btn call-btn" href={`tel:${drv.phone}`} aria-label="Call driver">
+              <PhoneIcon /> Call driver
+            </a>
+          )}
+          {group === 'upcoming' && CANCELLABLE.includes(b.bookingStatus) && (
             <button className="cancel-btn" type="button" disabled={busy} onClick={cancel}>
               {busy ? 'Cancelling…' : 'Cancel'}
             </button>
           )}
           {canPay && <Link className="track-btn" to={`/?pay=${b.bookingId}`}>{payLabel}</Link>}
+          {showReceipt && (
+            <button className="d2dash-receipt-btn" type="button" onClick={() => onViewReceipt(b)}>
+              View Receipt
+            </button>
+          )}
+          {(group === 'completed' || group === 'cancelled') && (
+            <button className="d2dash-rebook-btn" type="button" onClick={() => onRebook(b)}>
+              Book Again
+            </button>
+          )}
         </div>
       )}
       {group === 'completed' && !rating && <RatingForm bookingId={b.bookingId} onDone={onChanged} />}
@@ -213,35 +324,17 @@ function BookingCard({ booking: b, group, rating, onChanged }) {
   );
 }
 
-/* ---------------- Real pickup/drop search (same Photon API + Indore bias as the homepage) ---------------- */
-
-const INDORE_LAT = 22.7196;
-const INDORE_LON = 75.8577;
-
-async function searchLocations(query) {
-  const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&lat=${INDORE_LAT}&lon=${INDORE_LON}&limit=6&lang=en`;
-  const res = await fetch(url, { method: 'GET', mode: 'cors', headers: { Accept: 'application/json' } });
-  if (!res.ok) throw new Error('search failed: ' + res.status);
-  const data = await res.json();
-  const features = (data.features || []).filter((f) => {
-    const p = f.properties || {};
-    return !p.countrycode || p.countrycode === 'IN';
-  });
-  return features.map((f) => {
-    const p = f.properties || {};
-    const coords = (f.geometry && f.geometry.coordinates) || [];
-    const primary = p.name || p.street || p.district || 'Unknown';
-    const area = p.city || p.district || p.state || 'India';
-    const label = primary.toLowerCase() === area.toLowerCase() ? primary : `${primary}, ${area}`;
-    return { label, lat: coords[1], lon: coords[0] };
-  });
-}
+/* ---------------- Location picker (reuses shared Photon search helper) ---------------- */
 
 function LocationField({ kind, place, onChange, placeholder }) {
   const [query, setQuery] = useState(place.label || '');
   const [suggestions, setSuggestions] = useState([]);
   const [open, setOpen] = useState(false);
   const timerRef = useRef(null);
+
+  useEffect(() => {
+    setQuery(place.label || '');
+  }, [place.label]);
 
   function handleInput(val) {
     setQuery(val);
@@ -315,10 +408,37 @@ function useMyBookings() {
   return { ...state, reload: load };
 }
 
-/* ---------------- Bookings view ---------------- */
+/* ---------------- Summary Stats & Bookings view ---------------- */
 
-function BookingsView({ firstName, data }) {
+function DashboardStats({ groups, addressCount }) {
+  const stats = useMemo(() => {
+    const all = groups ? Object.values(groups).flat() : [];
+    const upcomingCount = groups ? (groups.active?.length || 0) + (groups.upcoming?.length || 0) : 0;
+    const totalPaid = all.reduce((sum, b) => sum + (b.paidAmount || 0), 0);
+    return [
+      { label: 'Total Rides', value: String(all.length), sub: 'All time bookings' },
+      { label: 'Active & Upcoming', value: String(upcomingCount), sub: 'Scheduled trips' },
+      { label: 'Total Paid', value: inr(totalPaid), sub: 'Verified payments' },
+      { label: 'Saved Places', value: String(addressCount), sub: 'Quick-fill addresses' },
+    ];
+  }, [groups, addressCount]);
+
+  return (
+    <div aria-label="Account summary" className="d2dash-stats">
+      {stats.map((s) => (
+        <div key={s.label} className="d2dash-stat-card">
+          <span className="d2dash-stat-label">{s.label}</span>
+          <strong className="d2dash-stat-value">{s.value}</strong>
+          <small className="d2dash-stat-sub">{s.sub}</small>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function BookingsView({ firstName, addresses, data, onViewReceipt }) {
   const [tab, setTab] = useState('active');
+  const [search, setSearch] = useState('');
   const pickedDefaultRef = useRef(false);
   const [pickup, setPickup] = useState({ label: '', lat: null, lon: null });
   const [drop, setDrop] = useState({ label: '', lat: null, lon: null });
@@ -332,29 +452,29 @@ function BookingsView({ firstName, data }) {
     }
   }, [data.groups]);
 
-  const list = data.groups ? data.groups[tab] : [];
+  const rawList = data.groups ? data.groups[tab] : [];
+  const q = search.trim().toLowerCase();
+  const list = q
+    ? rawList.filter(
+        (b) =>
+          (b.bookingId || '').toLowerCase().includes(q) ||
+          (b.pickup?.address || '').toLowerCase().includes(q) ||
+          (b.drop?.address || '').toLowerCase().includes(q) ||
+          (b.cabId?.name || '').toLowerCase().includes(q)
+      )
+    : rawList;
 
-  const emptyText = {
-    active: 'No active booking right now.',
-    upcoming: 'No upcoming bookings.',
-    completed: "You haven't completed a ride yet.",
-    cancelled: 'No cancelled bookings.',
-  }[tab];
+  const emptyText = q
+    ? `No bookings match "${search.trim()}".`
+    : {
+        active: 'No active booking right now.',
+        upcoming: 'No upcoming bookings.',
+        completed: "You haven't completed a ride yet.",
+        cancelled: 'No cancelled bookings.',
+      }[tab];
 
   function handleBookRide() {
-    // Hand the chosen pickup/drop to the homepage booking form (same key public/js/index.js reads).
-    localStorage.setItem(
-      'd2cabsPendingLocations',
-      JSON.stringify({
-        fromLabel: pickup.label,
-        fromLat: pickup.lat,
-        fromLon: pickup.lon,
-        toLabel: drop.label,
-        toLat: drop.lat,
-        toLon: drop.lon,
-      })
-    );
-    navigate('/#homeScreen');
+    handoffBookingLocations(pickup, drop, navigate);
   }
 
   return (
@@ -366,18 +486,43 @@ function BookingsView({ firstName, data }) {
           <LocationField kind="pickup" place={pickup} onChange={setPickup} />
           <LocationField kind="drop" place={drop} onChange={setDrop} />
         </div>
+        {addresses.length > 0 && (
+          <div className="d2dash-quick-chips">
+            <span className="d2dash-chips-label">Quick pickup:</span>
+            {addresses.map((a) => (
+              <button
+                key={a._id}
+                className="d2dash-addr-chip"
+                type="button"
+                onClick={() => setPickup({ label: a.address, lat: a.latitude ?? null, lon: a.longitude ?? null })}
+              >
+                {a.label || 'Saved'}: {a.address.split(',')[0]}
+              </button>
+            ))}
+          </div>
+        )}
         <button className="d2dash-book-btn" type="button" onClick={handleBookRide}>
           Book a Ride
         </button>
       </div>
 
-      <div className="d2dash-tabs d2dash-tabs-4">
-        {BOOKING_TABS.map((t) => (
-          <button key={t.key} type="button" className={`d2dash-tab${tab === t.key ? ' active' : ''}`} onClick={() => setTab(t.key)}>
-            {t.label}
-            {data.groups && data.groups[t.key].length > 0 ? ` (${data.groups[t.key].length})` : ''}
-          </button>
-        ))}
+      <div className="d2dash-filter-bar">
+        <div className="d2dash-tabs d2dash-tabs-4">
+          {BOOKING_TABS.map((t) => (
+            <button key={t.key} type="button" className={`d2dash-tab${tab === t.key ? ' active' : ''}`} onClick={() => setTab(t.key)}>
+              {t.label}
+              {data.groups && data.groups[t.key].length > 0 ? ` (${data.groups[t.key].length})` : ''}
+            </button>
+          ))}
+        </div>
+        <input
+          aria-label="Search bookings"
+          className="d2dash-search"
+          placeholder="Search Booking ID, city or cab…"
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
       </div>
 
       {data.loading ? (
@@ -391,14 +536,22 @@ function BookingsView({ firstName, data }) {
         <div className="d2dash-empty">
           <div className="d2dash-empty-icon">{tab === 'cancelled' ? <BanIcon /> : <CarIcon />}</div>
           <p>{emptyText}</p>
-          {(tab === 'active' || tab === 'upcoming') && (
+          {!q && (tab === 'active' || tab === 'upcoming') && (
             <Link className="d2dash-link-btn" to="/#homeScreen">Book a Ride</Link>
           )}
         </div>
       ) : (
         <div className="d2dash-booking-list">
           {list.map((b) => (
-            <BookingCard key={b._id} booking={b} group={tab} rating={data.ratings[b._id]} onChanged={data.reload} />
+            <BookingCard
+              key={b._id}
+              booking={b}
+              group={tab}
+              rating={data.ratings[b._id]}
+              onChanged={data.reload}
+              onRebook={(item) => handoffBookingLocations(item.pickup, item.drop, navigate)}
+              onViewReceipt={onViewReceipt}
+            />
           ))}
         </div>
       )}
@@ -671,6 +824,7 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const [view, setView] = useState('bookings');
   const [unread, setUnread] = useState(0);
+  const [receiptBooking, setReceiptBooking] = useState(null);
   const bookings = useMyBookings();
 
   async function handleLogout() {
@@ -694,6 +848,7 @@ export default function Dashboard() {
   }, [user]);
 
   const firstName = user?.name ? user.name.split(' ')[0] : 'there';
+  const initial = (user?.name || 'A').trim().charAt(0).toUpperCase() || 'A';
 
   return (
     <div className="page-shell d2-subpage">
@@ -742,27 +897,72 @@ export default function Dashboard() {
               </button>
             </div>
 
-            <div className="d2dash-col-main">
-              {view === 'bookings' && <BookingsView firstName={firstName} data={bookings} />}
-              {view === 'notifications' && <NotificationsView onUnreadChange={setUnread} />}
-              {view === 'addresses' && <AddressesView user={user} setUser={setUser} />}
-              {view === 'payments' && <PaymentsView data={bookings} />}
-              {view === 'reviews' && <ReviewsView data={bookings} />}
-              {view === 'settings' && <AccountSettings user={user} onSave={setUser} onLogout={handleLogout} />}
-              {view === 'support' && (
-                <section className="d2dash-card">
-                  <h3>Help &amp; Support</h3>
-                  <a className="d2dash-row-btn" href="https://wa.me/918889633535" target="_blank" rel="noreferrer">
-                    Chat on WhatsApp <span className="arrow">›</span>
-                  </a>
-                  <Link className="d2dash-row-btn" to="/faq">FAQs <span className="arrow">›</span></Link>
-                  <Link className="d2dash-row-btn" to="/contact">Contact Us <span className="arrow">›</span></Link>
-                </section>
-              )}
+            <div className="d2dash-layout">
+              <aside aria-label="Account navigation" className="d2dash-sidebar">
+                <div className="d2dash-sidebar-profile">
+                  <div className="d2dash-avatar">{initial}</div>
+                  <div className="d2dash-sidebar-meta">
+                    <strong>{user.name || 'D2Cabs Rider'}</strong>
+                    <span>{user.phone ? `+91 ${user.phone}` : user.email}</span>
+                  </div>
+                </div>
+
+                <nav className="d2dash-sidebar-nav">
+                  {DASH_VIEWS.map((item) => (
+                    <button
+                      key={item.key}
+                      type="button"
+                      className={`d2dash-sidebar-item${view === item.key ? ' active' : ''}`}
+                      onClick={() => setView(item.key)}
+                    >
+                      <item.Icon />
+                      <span>{item.label}</span>
+                      {item.key === 'notifications' && unread > 0 && <span className="d2dash-menu-badge">{unread}</span>}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    className="d2dash-sidebar-item d2dash-sidebar-logout"
+                    onClick={handleLogout}
+                  >
+                    <LogoutIcon />
+                    <span>Log Out</span>
+                  </button>
+                </nav>
+              </aside>
+
+              <div className="d2dash-col-main">
+                <DashboardStats addressCount={(user.addresses || []).length} groups={bookings.groups} />
+
+                {view === 'bookings' && (
+                  <BookingsView
+                    addresses={user.addresses || []}
+                    data={bookings}
+                    firstName={firstName}
+                    onViewReceipt={setReceiptBooking}
+                  />
+                )}
+                {view === 'notifications' && <NotificationsView onUnreadChange={setUnread} />}
+                {view === 'addresses' && <AddressesView user={user} setUser={setUser} />}
+                {view === 'payments' && <PaymentsView data={bookings} />}
+                {view === 'reviews' && <ReviewsView data={bookings} />}
+                {view === 'settings' && <AccountSettings user={user} onSave={setUser} onLogout={handleLogout} />}
+                {view === 'support' && (
+                  <section className="d2dash-card">
+                    <h3>Help &amp; Support</h3>
+                    <a className="d2dash-row-btn" href="https://wa.me/918889633535" target="_blank" rel="noreferrer">
+                      Chat on WhatsApp <span className="arrow">›</span>
+                    </a>
+                    <Link className="d2dash-row-btn" to="/faq">FAQs <span className="arrow">›</span></Link>
+                    <Link className="d2dash-row-btn" to="/contact">Contact Us <span className="arrow">›</span></Link>
+                  </section>
+                )}
+              </div>
             </div>
           </main>
         )}
       </div>
+      <ReceiptModal booking={receiptBooking} onClose={() => setReceiptBooking(null)} />
       <AuthModal />
     </div>
   );

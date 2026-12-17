@@ -186,6 +186,7 @@
 [data-theme='dark'] .d2-home-page .date-fields-row .datetime-field,
 [data-theme='dark'] .d2-home-page .tabs .tab:not(.active),
 [data-theme='dark'] .d2-home-page .trip-toggle button:not(.active),
+[data-theme='dark'] .d2-home-page #tripToggle button:not(.active),
 [data-theme='dark'] .d2-home-page .swap-btn,
 [data-theme='dark'] .d2-home-page .back-btn,
 [data-theme='dark'] .d2-home-page #d2Homepage .d2-destination-pills span,
@@ -390,4 +391,173 @@
   background: #1f3c5a !important;
   border-color: #2f6ea4 !important;
   color: #eaf2fa !important;
+}
+
+[data-theme='dark'] .d2-home-page .suggestions {
+  background: var(--d2-surface) !important;
+  border-color: var(--d2-border) !important;
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.35) !important;
+}
+
+[data-theme='dark'] .d2-home-page .suggestions div {
+  color: var(--d2-text) !important;
+  border-bottom-color: var(--d2-border) !important;
+}
+
+[data-theme='dark'] .d2-home-page .suggestions div:hover {
+  background: var(--d2-surface-2) !important;
+}
+
+[data-theme='dark'] .d2-home-page .booking-progress {
+  background: var(--d2-surface-2) !important;
+  border-color: var(--d2-border) !important;
+}
+
+[data-theme='dark'] .d2-home-page .booking-progress-track::before {
+  background: var(--d2-border) !important;
+}
+
+[data-theme='dark'] .d2-home-page .booking-progress-item {
+  color: var(--d2-muted) !important;
+}
+
+[data-theme='dark'] .d2-home-page .booking-progress-item.active {
+  color: var(--d2-text) !important;
+}
+
+[data-theme='dark'] .d2-home-page .booking-progress-dot {
+  background: var(--d2-surface) !important;
+  border-color: var(--d2-border) !important;
+  color: var(--d2-muted) !important;
+}
+
+[data-theme='dark'] .d2-home-page .booking-progress-item.done .booking-progress-dot,
+[data-theme='dark'] .d2-home-page .booking-progress-item.active .booking-progress-dot {
+  background: #235988 !important;
+  border-color: #2f6ea4 !important;
+  color: #ffffff !important;
+}
+
+[data-theme='dark'] .d2-home-page .carousel-text,
+[data-theme='dark'] .d2-home-page .carousel-icon svg {
+  color: var(--d2-text) !important;
+}
+
+/* Dashboard Upgrade (Sidebar, Stats, Search, Stepper, Receipt) Dark Mode */
+[data-theme='dark'] .d2dash-sidebar,
+[data-theme='dark'] .d2dash-stat-card,
+[data-theme='dark'] .d2dash-receipt-modal,
+[data-theme='dark'] .d2dash-bookings-section .d2dash-empty,
+[data-theme='dark'] .d2dash-empty {
+  background: var(--d2-surface) !important;
+  border-color: var(--d2-border) !important;
+  color: var(--d2-text) !important;
+}
+
+[data-theme='dark'] .d2dash-empty p,
+[data-theme='dark'] .d2dash-empty-icon {
+  color: var(--d2-muted) !important;
+}
+
+[data-theme='dark'] .d2dash-link-btn {
+  background: #235988 !important;
+  border-color: #2f6ea4 !important;
+  color: #ffffff !important;
+}
+
+[data-theme='dark'] .d2dash-search,
+[data-theme='dark'] .d2dash-addr-chip,
+[data-theme='dark'] .d2dash-stepper,
+[data-theme='dark'] .d2dash-receipt-btn,
+[data-theme='dark'] .d2dash-receipt-close,
+[data-theme='dark'] .d2dash-loc-field,
+[data-theme='dark'] .d2dash-booking-payment {
+  background: var(--d2-surface-2) !important;
+  border-color: var(--d2-border) !important;
+  color: var(--d2-text) !important;
+}
+
+[data-theme='dark'] .d2dash-loc-field input {
+  color: var(--d2-text) !important;
+}
+
+[data-theme='dark'] .d2dash-loc-suggestions {
+  background: var(--d2-surface) !important;
+  border-color: var(--d2-border) !important;
+  color: var(--d2-text) !important;
+}
+
+[data-theme='dark'] .d2dash-stat-value,
+[data-theme='dark'] .d2dash-sidebar-meta strong,
+[data-theme='dark'] .d2dash-receipt-row b,
+[data-theme='dark'] .d2dash-receipt-head strong,
+[data-theme='dark'] .d2dash-booking-info-row b,
+[data-theme='dark'] .d2dash-booking-payment b {
+  color: var(--d2-text) !important;
+}
+
+[data-theme='dark'] .d2dash-stat-label,
+[data-theme='dark'] .d2dash-stat-sub,
+[data-theme='dark'] .d2dash-sidebar-meta span,
+[data-theme='dark'] .d2dash-sidebar-item:not(.active):not(.d2dash-sidebar-logout),
+[data-theme='dark'] .d2dash-stepper-label,
+[data-theme='dark'] .d2dash-receipt-row span,
+[data-theme='dark'] .d2dash-receipt-head span {
+  color: var(--d2-muted) !important;
+}
+
+[data-theme='dark'] .d2dash-sidebar-item:not(.active):not(.d2dash-sidebar-logout):hover {
+  background: var(--d2-surface-2) !important;
+  color: #ffffff !important;
+}
+
+[data-theme='dark'] .d2dash-sidebar-item.active,
+[data-theme='dark'] .d2dash-tab.active,
+[data-theme='dark'] .d2dash-book-btn,
+[data-theme='dark'] .d2dash-rebook-btn,
+[data-theme='dark'] .d2dash-update-btn,
+[data-theme='dark'] .d2dash-stepper-step.done .d2dash-stepper-dot,
+[data-theme='dark'] .d2dash-stepper-step.active .d2dash-stepper-dot {
+  background: #235988 !important;
+  border-color: #2f6ea4 !important;
+  color: #ffffff !important;
+}
+
+[data-theme='dark'] .d2dash-stepper-dot {
+  background: var(--d2-surface) !important;
+  border-color: var(--d2-border) !important;
+  color: var(--d2-muted) !important;
+}
+
+[data-theme='dark'] .d2dash-cab-thumb {
+  background: linear-gradient(155deg, #eef4fa, #dbe8f4) !important;
+}
+
+/* Home Services Cards (.d2-service) Dark Mode */
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-service {
+  background-color: var(--d2-surface) !important;
+  border-color: var(--d2-border) !important;
+}
+
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-service::before {
+  background: linear-gradient(
+    180deg,
+    rgba(13, 26, 42, 0.96) 0%,
+    rgba(13, 26, 42, 0.82) 38%,
+    rgba(13, 26, 42, 0.18) 68%,
+    transparent 100%
+  ) !important;
+}
+
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-service b,
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-service small {
+  color: #ffffff !important;
+  text-shadow: 0 1px 8px rgba(8, 18, 30, 0.85) !important;
+}
+
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-service-icon,
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-service::after {
+  background: var(--d2-surface-2) !important;
+  border-color: var(--d2-border) !important;
+  color: var(--d2-text) !important;
 }

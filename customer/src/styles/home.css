@@ -670,6 +670,7 @@
 }
 .d2-home-page .confirm-info-carousel {
   position: relative;
+  min-height: 44px;
   overflow: hidden;
   touch-action: pan-y;
   user-select: none;
@@ -1224,6 +1225,11 @@
   font-size: .85rem;
   font-weight: 700;
   padding: 10px 0 0;
+}
+.d2-home-page .wheel-label.wheel-guide {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 10px 6px 0;
 }
 .d2-home-page .wheel-wrap {
   position: relative;
