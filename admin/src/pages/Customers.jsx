@@ -1,45 +1,104 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, qs } from '../api';
-import { Badge, ErrorText, Loading, Modal, Pager, fmtDate, fmtDateTime, inr, useFetch } from '../components/ui';
+import { Badge, ErrorText, Icon, Loading, Pager, fmtDate, fmtDateTime, inr, useFetch } from '../components/ui';
 
-function CustomerModal({ id, onClose, onChanged }) {
-  const { data, error, reload } = useFetch(() => api.get(`/admin/customers/${id}`), [id]);
+function CustomerDrawer({ id, onChanged }) {
+  const { data, error, loading, reload } = useFetch(() => api.get(`/admin/customers/${id}`), [id]);
   const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+
   async function toggle() {
-    try { await api.patch(`/admin/customers/${id}/active`, { active: !data.customer.isActive }); reload(); onChanged(); } catch (e) { setErr(e.message); }
+    setBusy(true);
+    setErr('');
+    try {
+      await api.patch(`/admin/customers/${id}/active`, { active: !data.customer.isActive });
+      reload();
+      onChanged();
+    } catch (e) {
+      setErr(e.message);
+    } finally {
+      setBusy(false);
+    }
   }
+
   return (
-    <Modal title="Customer" onClose={onClose} wide>
+    <aside className="xl:col-span-4 bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md shadow-md overflow-hidden xl:sticky xl:top-24">
       <ErrorText>{error || err}</ErrorText>
-      {data && (
-        <>
-          <p><b>{data.customer.name}</b> · {data.customer.phone} · {data.customer.email}</p>
-          <p>Joined {fmtDateTime(data.customer.createdAt)} · {data.customer.isActive ? 'Active' : 'BLOCKED'}</p>
-          <button className={`btn ${data.customer.isActive ? 'danger' : 'primary'}`} onClick={toggle}>
-            {data.customer.isActive ? 'Block customer' : 'Unblock customer'}
-          </button>
-          <h4>Booking history</h4>
-          <div className="scroll">
-            <table>
-              <thead><tr><th>Booking</th><th>Route</th><th>Date</th><th>Fare</th><th>Status</th></tr></thead>
-              <tbody>
-                {data.bookings.length === 0 && <tr><td colSpan={5} className="muted-text">No bookings.</td></tr>}
-                {data.bookings.map((b) => (
-                  <tr key={b._id}>
-                    <td><Link to={`/bookings/${b._id}`} onClick={onClose}>{b.bookingId}</Link></td>
-                    <td>{b.pickup.address} → {b.drop.address}</td>
-                    <td>{fmtDate(b.journeyDate)}</td>
-                    <td>{inr(b.fare.finalAmount)}</td>
-                    <td><Badge status={b.bookingStatus} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
+      {loading && !data ? (
+        <Loading />
+      ) : (
+        data && (
+          <>
+            <header className="px-xl py-lg border-b border-light-outline-variant dark:border-dark-outline-variant flex items-start justify-between gap-md">
+              <div className="min-w-0">
+                <h2 className="text-title-lg font-title truncate">{data.customer.name}</h2>
+                <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                  {data.customer.phone} · {data.customer.email}
+                </p>
+                <p className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-xs">
+                  Joined {fmtDateTime(data.customer.createdAt)}
+                </p>
+              </div>
+              <span
+                className={`inline-flex px-md py-xs rounded-full text-label-sm font-semibold shrink-0 ${
+                  data.customer.isActive
+                    ? 'bg-success-container text-on-success-container'
+                    : 'bg-error-container text-on-error-container'
+                }`}
+              >
+                {data.customer.isActive ? 'Active' : 'Blocked'}
+              </span>
+            </header>
+
+            <div className="p-xl flex flex-col gap-lg">
+              <div className="flex items-center justify-between">
+                <h3 className="text-title-md font-title">Booking history ({data.bookings.length})</h3>
+              </div>
+
+              {data.bookings.length === 0 ? (
+                <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">No bookings yet.</p>
+              ) : (
+                <div className="flex flex-col gap-sm max-h-96 overflow-y-auto">
+                  {data.bookings.map((b) => (
+                    <Link
+                      key={b._id}
+                      className="p-md rounded-sm bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-md hover:border-taxi-amber transition-colors"
+                      to={`/bookings/${b._id}`}
+                    >
+                      <div className="min-w-0">
+                        <div className="font-mono text-mono-sm font-semibold text-info dark:text-taxi-amber">{b.bookingId}</div>
+                        <div className="text-body-sm truncate">{b.pickup.address} → {b.drop.address}</div>
+                        <div className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                          {fmtDate(b.journeyDate)}
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0 flex flex-col items-end gap-xs">
+                        <div className="font-semibold tabular-nums">{inr(b.fare.finalAmount)}</div>
+                        <Badge status={b.bookingStatus} />
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              )}
+
+              <div className="pt-md border-t border-light-outline-variant dark:border-dark-outline-variant">
+                <button
+                  className={`w-full px-lg py-sm rounded-sm text-label-lg font-semibold hover:opacity-90 disabled:opacity-50 ${
+                    data.customer.isActive ? 'bg-error text-on-error' : 'bg-success text-on-success'
+                  }`}
+                  disabled={busy}
+                  type="button"
+                  onClick={toggle}
+                >
+                  {busy ? 'Updating…' : data.customer.isActive ? 'Block customer' : 'Unblock customer'}
+                </button>
+              </div>
+            </div>
+          </>
+        )
       )}
-    </Modal>
+    </aside>
   );
 }
 
@@ -47,37 +106,121 @@ export default function Customers() {
   const [q, setQ] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
-  const [open, setOpen] = useState(null);
+  const [selectedId, setSelectedId] = useState(null);
   const { data, error, loading, reload } = useFetch(() => api.get(`/admin/customers${qs({ q: search, page })}`), [search, page]);
 
+  useEffect(() => {
+    if (data?.customers?.length && !selectedId) {
+      setSelectedId(data.customers[0]._id);
+    }
+  }, [data, selectedId]);
+
   return (
-    <>
-      <h1>Customers</h1>
-      <form className="toolbar" onSubmit={(e) => { e.preventDefault(); setSearch(q.trim()); setPage(1); }}>
-        <input placeholder="Search name, email or phone" value={q} onChange={(e) => setQ(e.target.value)} />
-        <button className="btn" type="submit">Search</button>
-      </form>
-      <ErrorText>{error}</ErrorText>
-      {loading && !data ? <Loading /> : data && (
-        <div className="card scroll">
-          <table>
-            <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Bookings</th><th>Joined</th><th>Status</th><th /></tr></thead>
-            <tbody>
-              {data.customers.length === 0 && <tr><td colSpan={7} className="muted-text">No customers found.</td></tr>}
-              {data.customers.map((c) => (
-                <tr key={c._id}>
-                  <td>{c.name}</td><td>{c.phone}</td><td>{c.email}</td><td>{c.bookingCount}</td>
-                  <td>{fmtDateTime(c.createdAt)}</td>
-                  <td>{c.isActive ? <span className="badge ok">Active</span> : <span className="badge bad">Blocked</span>}</td>
-                  <td><button className="btn" onClick={() => setOpen(c._id)}>Details</button></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <Pager page={data.page} pages={data.pages} onPage={setPage} />
+    <div className="grid grid-cols-1 xl:grid-cols-12 gap-xl items-start">
+      <section className={`${selectedId ? 'xl:col-span-8' : 'xl:col-span-12'} bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md shadow-sm overflow-hidden`}>
+        <div className="p-lg border-b border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap items-center justify-between gap-md">
+          <form
+            className="flex items-center gap-sm w-full max-w-md"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setSearch(q.trim());
+              setPage(1);
+              setSelectedId(null);
+            }}
+          >
+            <div className="relative flex-1">
+              <Icon
+                className="text-title-md text-light-on-surface-variant dark:text-dark-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                name="search"
+              />
+              <input
+                className="pl-9 pr-md py-sm"
+                placeholder="Search customers by name, email or phone…"
+                type="text"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+              />
+            </div>
+            <button className="px-md py-sm rounded-sm border border-light-outline dark:border-dark-outline text-label-md hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant shrink-0" type="submit">
+              Search
+            </button>
+          </form>
+
+          {data && (
+            <span className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+              {data.customers.length} shown
+            </span>
+          )}
         </div>
-      )}
-      {open && <CustomerModal id={open} onClose={() => setOpen(null)} onChanged={reload} />}
-    </>
+
+        <ErrorText>{error}</ErrorText>
+
+        {loading && !data ? (
+          <Loading />
+        ) : (
+          data && (
+            <>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead className="bg-light-surface-variant dark:bg-dark-surface-variant border-b border-light-outline-variant dark:border-dark-outline-variant">
+                    <tr>
+                      <th className="px-lg py-md text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">Name</th>
+                      <th className="px-lg py-md text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">Phone</th>
+                      <th className="px-lg py-md text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">Email</th>
+                      <th className="px-lg py-md text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant text-right">Bookings</th>
+                      <th className="px-lg py-md text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">Joined</th>
+                      <th className="px-lg py-md text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
+                    {data.customers.length === 0 && (
+                      <tr>
+                        <td className="p-xl text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" colSpan={6}>
+                          No customers found.
+                        </td>
+                      </tr>
+                    )}
+                    {data.customers.map((c) => {
+                      const activeRow = selectedId === c._id;
+                      return (
+                        <tr
+                          key={c._id}
+                          className={`cursor-pointer ${
+                            activeRow
+                              ? 'bg-taxi-amber-soft/25 dark:bg-dark-surface-container'
+                              : 'hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low'
+                          }`}
+                          onClick={() => setSelectedId(c._id)}
+                        >
+                          <td className="px-lg py-md font-medium">{c.name}</td>
+                          <td className="px-lg py-md tabular-nums text-body-sm">{c.phone}</td>
+                          <td className="px-lg py-md text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{c.email}</td>
+                          <td className="px-lg py-md text-right tabular-nums font-semibold">{c.bookingCount}</td>
+                          <td className="px-lg py-md text-body-sm tabular-nums">{fmtDateTime(c.createdAt)}</td>
+                          <td className="px-lg py-md">
+                            <span
+                              className={`inline-flex px-md py-xs rounded-full text-label-sm font-semibold ${
+                                c.isActive
+                                  ? 'bg-success-container text-on-success-container'
+                                  : 'bg-error-container text-on-error-container'
+                              }`}
+                            >
+                              {c.isActive ? 'Active' : 'Blocked'}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <Pager page={data.page} pages={data.pages} onPage={setPage} />
+            </>
+          )
+        )}
+      </section>
+
+      {selectedId && <CustomerDrawer id={selectedId} onChanged={reload} />}
+    </div>
   );
 }

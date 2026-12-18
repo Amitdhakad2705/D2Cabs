@@ -9,6 +9,10 @@ if (configured) {
     host: env.smtp.host,
     port: env.smtp.port,
     secure: env.smtp.port === 465,
+    family: 4, // Avoid IPv6 SMTP timeouts on dual-stack Windows networks
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000,
     auth: { user: env.smtp.user, pass: env.smtp.pass },
   });
 } else if (env.isProd) {

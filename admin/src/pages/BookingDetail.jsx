@@ -1,9 +1,16 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api';
-import { Badge, ErrorText, Field, Loading, Modal, fmtDate, fmtDateTime, inr, label, useFetch } from '../components/ui';
+import { Badge, ErrorText, Field, Icon, Loading, Modal, fmtDate, fmtDateTime, inr, label, useFetch } from '../components/ui';
 
-/* ---- small modals ---- */
+const TIMELINE_STEPS = [
+  ['PENDING', 'Pending'],
+  ['CONFIRMED', 'Confirmed'],
+  ['DRIVER_ASSIGNED', 'Driver assigned'],
+  ['DRIVER_ON_THE_WAY', 'Driver on the way'],
+  ['TRIP_STARTED', 'Trip started'],
+  ['COMPLETED', 'Completed'],
+];
 
 function ReasonModal({ title, action, onSubmit, onClose }) {
   const [text, setText] = useState('');
@@ -12,13 +19,36 @@ function ReasonModal({ title, action, onSubmit, onClose }) {
   async function go() {
     if (!text.trim()) return setErr('Please write a reason.');
     setBusy(true);
-    try { await onSubmit(text.trim()); } catch (e) { setErr(e.message); setBusy(false); }
+    try {
+      await onSubmit(text.trim());
+    } catch (e) {
+      setErr(e.message);
+      setBusy(false);
+    }
   }
   return (
     <Modal title={title} onClose={onClose}>
-      <Field label="Reason (the customer will see this)"><textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} /></Field>
+      <Field label="Reason (the customer will see this)">
+        <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} />
+      </Field>
       <ErrorText>{err}</ErrorText>
-      <button className="btn danger" type="button" disabled={busy} onClick={go}>{busy ? 'Please wait…' : action}</button>
+      <div className="flex justify-end gap-sm pt-sm">
+        <button
+          className="px-lg py-sm rounded-sm border border-light-outline dark:border-dark-outline text-label-lg"
+          type="button"
+          onClick={onClose}
+        >
+          Cancel
+        </button>
+        <button
+          className="px-lg py-sm rounded-sm bg-error text-on-error text-label-lg font-semibold disabled:opacity-50"
+          disabled={busy}
+          type="button"
+          onClick={go}
+        >
+          {busy ? 'Please wait…' : action}
+        </button>
+      </div>
     </Modal>
   );
 }
@@ -26,7 +56,16 @@ function ReasonModal({ title, action, onSubmit, onClose }) {
 function DriverModal({ booking, onDone, onClose }) {
   const { data } = useFetch(() => api.get('/admin/drivers?active=true&limit=100'));
   const [manual, setManual] = useState(false);
-  const [f, setF] = useState({ driverId: '', driverName: '', driverPhone: '', vehicleName: '', vehicleNumber: '', vehicleType: booking.cabId?.category || '', specialInstructions: '', force: false });
+  const [f, setF] = useState({
+    driverId: '',
+    driverName: '',
+    driverPhone: '',
+    vehicleName: '',
+    vehicleNumber: '',
+    vehicleType: booking.cabId?.category || '',
+    specialInstructions: '',
+    force: false,
+  });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
@@ -40,42 +79,75 @@ function DriverModal({ booking, onDone, onClose }) {
     setBusy(true);
     setErr('');
     try {
-      const body = manual
-        ? { driverName: f.driverName, driverPhone: f.driverPhone }
-        : { driverId: f.driverId };
+      const body = manual ? { driverName: f.driverName, driverPhone: f.driverPhone } : { driverId: f.driverId };
       await api.post(`/admin/bookings/${booking._id}/assign-driver`, {
-        ...body, vehicleName: f.vehicleName, vehicleNumber: f.vehicleNumber, vehicleType: f.vehicleType,
-        specialInstructions: f.specialInstructions, force: f.force,
+        ...body,
+        vehicleName: f.vehicleName,
+        vehicleNumber: f.vehicleNumber,
+        vehicleType: f.vehicleType,
+        specialInstructions: f.specialInstructions,
+        force: f.force,
       });
       onDone();
-    } catch (e) { setErr(e.message); setBusy(false); }
+    } catch (e) {
+      setErr(e.message);
+      setBusy(false);
+    }
   }
 
   return (
     <Modal title="Assign driver" onClose={onClose}>
-      <label className="check"><input type="checkbox" checked={manual} onChange={(e) => setManual(e.target.checked)} /> Enter driver details manually (not a saved driver)</label>
+      <label className="flex items-center gap-sm text-body-sm cursor-pointer">
+        <input checked={manual} type="checkbox" onChange={(e) => setManual(e.target.checked)} />
+        <span>Enter driver details manually (not a saved driver)</span>
+      </label>
+
       {manual ? (
-        <>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-md">
           <Field label="Driver name"><input value={f.driverName} onChange={set('driverName')} /></Field>
-          <Field label="Driver mobile number"><input value={f.driverPhone} onChange={set('driverPhone')} maxLength={10} /></Field>
-        </>
+          <Field label="Driver mobile number"><input maxLength={10} value={f.driverPhone} onChange={set('driverPhone')} /></Field>
+        </div>
       ) : (
         <Field label="Saved driver">
           <select value={f.driverId} onChange={pickDriver}>
             <option value="">Choose a driver…</option>
-            {(data?.drivers || []).map((d) => <option key={d._id} value={d._id}>{d.name} · {d.phone}</option>)}
+            {(data?.drivers || []).map((d) => (
+              <option key={d._id} value={d._id}>
+                {d.name} · {d.phone} {d.vehicleNumber ? `(${d.vehicleNumber})` : ''}
+              </option>
+            ))}
           </select>
         </Field>
       )}
-      <div className="grid2">
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-md">
         <Field label="Car name"><input value={f.vehicleName} onChange={set('vehicleName')} /></Field>
         <Field label="Car number"><input value={f.vehicleNumber} onChange={set('vehicleNumber')} /></Field>
       </div>
       <Field label="Car type"><input value={f.vehicleType} onChange={set('vehicleType')} /></Field>
       <Field label="Special instructions"><textarea rows={2} value={f.specialInstructions} onChange={set('specialInstructions')} /></Field>
-      <label className="check"><input type="checkbox" checked={f.force} onChange={set('force')} /> Assign even if the driver has an overlapping trip</label>
+      <label className="flex items-center gap-sm text-body-sm cursor-pointer">
+        <input checked={f.force} type="checkbox" onChange={set('force')} />
+        <span>Assign even if the driver has an overlapping trip</span>
+      </label>
       <ErrorText>{err}</ErrorText>
-      <button className="btn primary" type="button" disabled={busy || (!manual && !f.driverId)} onClick={go}>{busy ? 'Assigning…' : 'Assign driver'}</button>
+      <div className="flex justify-end gap-sm pt-sm">
+        <button
+          className="px-lg py-sm rounded-sm border border-light-outline dark:border-dark-outline text-label-lg"
+          type="button"
+          onClick={onClose}
+        >
+          Cancel
+        </button>
+        <button
+          className="px-lg py-sm rounded-sm bg-taxi-amber hover:bg-taxi-amber-hover text-on-taxi-amber text-label-lg font-semibold disabled:opacity-50"
+          disabled={busy || (!manual && !f.driverId)}
+          type="button"
+          onClick={go}
+        >
+          {busy ? 'Assigning…' : 'Assign driver'}
+        </button>
+      </div>
     </Modal>
   );
 }
@@ -84,17 +156,40 @@ function CashModal({ booking, onDone, onClose }) {
   const due = booking.fare.finalAmount - booking.paidAmount;
   const [amount, setAmount] = useState(String(due));
   const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   async function go() {
-    try { await api.post(`/admin/bookings/${booking._id}/record-cash`, { amount: Number(amount), note }); onDone(); } catch (e) { setErr(e.message); }
+    setBusy(true);
+    setErr('');
+    try {
+      await api.post(`/admin/bookings/${booking._id}/record-cash`, { amount: Number(amount), note });
+      onDone();
+    } catch (e) {
+      setErr(e.message);
+      setBusy(false);
+    }
   }
   return (
     <Modal title="Record cash / bank payment" onClose={onClose}>
-      <p className="muted-text">Balance due: {inr(due)}</p>
-      <Field label="Amount received (₹)"><input type="number" min="1" max={due} value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
-      <Field label="Note (optional)"><input value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. paid to driver in cash" /></Field>
+      <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+        Balance due: <strong className="text-light-on-surface dark:text-dark-on-surface">{inr(due)}</strong>
+      </p>
+      <Field label="Amount received (₹)"><input max={due} min="1" type="number" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
+      <Field label="Note (optional)"><input placeholder="e.g. paid to driver in cash" value={note} onChange={(e) => setNote(e.target.value)} /></Field>
       <ErrorText>{err}</ErrorText>
-      <button className="btn primary" type="button" onClick={go}>Save payment</button>
+      <div className="flex justify-end gap-sm pt-sm">
+        <button className="px-lg py-sm rounded-sm border border-light-outline dark:border-dark-outline text-label-lg" type="button" onClick={onClose}>
+          Cancel
+        </button>
+        <button
+          className="px-lg py-sm rounded-sm bg-taxi-amber hover:bg-taxi-amber-hover text-on-taxi-amber text-label-lg font-semibold disabled:opacity-50"
+          disabled={busy}
+          type="button"
+          onClick={go}
+        >
+          {busy ? 'Saving…' : 'Save payment'}
+        </button>
+      </div>
     </Modal>
   );
 }
@@ -107,161 +202,476 @@ function RefundModal({ payment, onDone, onClose }) {
   const [err, setErr] = useState('');
   async function go() {
     setBusy(true);
-    try { await api.post(`/admin/payments/${payment._id}/refund`, { amount: Number(amount), reason }); onDone(); } catch (e) { setErr(e.message); setBusy(false); }
+    setErr('');
+    try {
+      await api.post(`/admin/payments/${payment._id}/refund`, { amount: Number(amount), reason });
+      onDone();
+    } catch (e) {
+      setErr(e.message);
+      setBusy(false);
+    }
   }
   return (
     <Modal title="Refund payment" onClose={onClose}>
-      <p className="muted-text">Refund goes back to the customer's original payment method through Razorpay. Maximum: {inr(max)}</p>
-      <Field label="Refund amount (₹)"><input type="number" min="1" max={max} value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
+      <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+        Refund goes back to the customer&apos;s original payment method through Razorpay. Maximum: {inr(max)}
+      </p>
+      <Field label="Refund amount (₹)"><input max={max} min="1" type="number" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
       <Field label="Reason"><input value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
       <ErrorText>{err}</ErrorText>
-      <button className="btn danger" type="button" disabled={busy} onClick={go}>{busy ? 'Refunding…' : 'Refund'}</button>
+      <div className="flex justify-end gap-sm pt-sm">
+        <button className="px-lg py-sm rounded-sm border border-light-outline dark:border-dark-outline text-label-lg" type="button" onClick={onClose}>
+          Cancel
+        </button>
+        <button
+          className="px-lg py-sm rounded-sm bg-error text-on-error text-label-lg font-semibold disabled:opacity-50"
+          disabled={busy}
+          type="button"
+          onClick={go}
+        >
+          {busy ? 'Refunding…' : 'Refund'}
+        </button>
+      </div>
     </Modal>
   );
 }
 
-/* ---- page ---- */
-
 export default function BookingDetail() {
   const { id } = useParams();
   const { data, error, loading, reload } = useFetch(() => api.get(`/admin/bookings/${id}`), [id]);
-  const [modal, setModal] = useState(null); // 'reject' | 'cancel' | 'driver' | 'cash' | {refund: payment}
+  const [modal, setModal] = useState(null);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
+  const [noteSaved, setNoteSaved] = useState(false);
 
-  useEffect(() => { if (data) setNote(data.booking.adminNote || ''); }, [data]);
+  useEffect(() => {
+    if (data) setNote(data.booking.adminNote || '');
+  }, [data]);
+
   if (loading && !data) return <Loading />;
   if (error) return <ErrorText>{error}</ErrorText>;
+
   const { booking: b, payments, feedback } = data;
   const st = b.bookingStatus;
   const due = b.fare.finalAmount - b.paidAmount;
+  const historyMap = Object.fromEntries((b.statusHistory || []).map((h) => [h.status, h.at]));
+  const currentIdx = TIMELINE_STEPS.findIndex(([k]) => k === st);
 
   async function run(fn) {
     setBusy(true);
     setMsg('');
-    try { await fn(); setModal(null); reload(); } catch (e) { setMsg(e.message); } finally { setBusy(false); }
+    try {
+      await fn();
+      setModal(null);
+      reload();
+    } catch (e) {
+      setMsg(e.message);
+    } finally {
+      setBusy(false);
+    }
   }
+
   const post = (path, body = {}) => run(() => api.post(`/admin/bookings/${b._id}/${path}`, body));
   const setStatus = (status, noteText = '') => post('status', { status, note: noteText });
 
   return (
-    <>
-      <p><Link to="/bookings">‹ Bookings</Link></p>
-      <div className="row-between">
-        <h1>{b.bookingId} <Badge status={st} /> <Badge status={b.paymentStatus} /></h1>
+    <div className="flex flex-col gap-xl">
+      <div className="flex flex-wrap items-center justify-between gap-md">
+        <div className="flex flex-wrap items-center gap-md">
+          <Link
+            className="inline-flex items-center gap-xs px-sm py-xs rounded-sm border border-light-outline-variant dark:border-dark-outline-variant text-label-md hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant"
+            to="/bookings"
+          >
+            <Icon name="arrow_back" />
+            <span>Bookings</span>
+          </Link>
+          <h2 className="font-headline text-headline-md font-mono">{b.bookingId}</h2>
+          <Badge status={st} />
+          <Badge status={b.paymentStatus} />
+        </div>
       </div>
+
       <ErrorText>{msg}</ErrorText>
 
-      <div className="card">
-        <h3>Actions</h3>
-        <div className="actions">
-          {st === 'PENDING' && (
-            <>
-              <button className="btn primary" disabled={busy} onClick={() => post('approve', {})}>Accept &amp; ask for payment</button>
-              <button className="btn danger" disabled={busy} onClick={() => setModal('reject')}>Reject</button>
-            </>
+      <section className="bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-xl shadow-sm">
+        <div className="flex items-center justify-between mb-lg">
+          <h3 className="text-title-md font-title">Trip status timeline</h3>
+          {(st === 'CANCELLED' || st === 'REJECTED') && <Badge status={st} />}
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-sm">
+          {TIMELINE_STEPS.map(([stepKey, stepLabel], idx) => {
+            const reached = Boolean(historyMap[stepKey]) || (currentIdx >= 0 && idx <= currentIdx);
+            const active = st === stepKey;
+            const barCls = active && st !== 'COMPLETED'
+              ? 'bg-taxi-amber'
+              : reached
+                ? 'bg-success'
+                : 'bg-light-surface-container-high dark:bg-dark-surface-container-high';
+            return (
+              <div key={stepKey} className="flex flex-col gap-xs">
+                <div className={`h-2 rounded-full ${barCls}`} />
+                <span className={`text-label-sm ${reached ? 'font-semibold' : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'}`}>
+                  {stepLabel}
+                </span>
+                <span className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                  {historyMap[stepKey] ? fmtDateTime(historyMap[stepKey]) : '—'}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-xl items-start">
+        <div className="xl:col-span-8 flex flex-col gap-xl">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-xl items-stretch">
+            <article className="bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-xl shadow-sm flex flex-col gap-md">
+              <h3 className="text-title-md font-title">Trip details</h3>
+              <div className="flex flex-col gap-sm text-body-sm">
+                <div className="flex justify-between gap-md"><span className="text-light-on-surface-variant dark:text-dark-on-surface-variant">Pickup</span><span className="font-medium text-right">{b.pickup.address}</span></div>
+                <div className="flex justify-between gap-md"><span className="text-light-on-surface-variant dark:text-dark-on-surface-variant">Drop</span><span className="font-medium text-right">{b.drop.address}</span></div>
+                <div className="flex justify-between gap-md"><span className="text-light-on-surface-variant dark:text-dark-on-surface-variant">Date &amp; time</span><span className="font-medium tabular-nums text-right">{fmtDate(b.journeyDate)} at {b.journeyTime}</span></div>
+                {b.returnDate && (
+                  <div className="flex justify-between gap-md"><span className="text-light-on-surface-variant dark:text-dark-on-surface-variant">Return</span><span className="font-medium tabular-nums text-right">{fmtDate(b.returnDate)} {b.returnTime}</span></div>
+                )}
+                <div className="flex justify-between gap-md"><span className="text-light-on-surface-variant dark:text-dark-on-surface-variant">Trip type</span><span className="font-medium text-right">{label(b.serviceType)} · {b.tripType === 'round_trip' ? 'Round trip' : 'One way'} · {b.fare.distanceKm} km</span></div>
+                <div className="flex justify-between gap-md"><span className="text-light-on-surface-variant dark:text-dark-on-surface-variant">Cab</span><span className="font-medium text-right">{b.cabId?.name} ({b.cabId?.category}){b.addons.length > 0 ? ` · ${b.addons.join(', ')}` : ''}</span></div>
+              </div>
+            </article>
+
+            <article className="bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-xl shadow-sm flex flex-col gap-md">
+              <h3 className="text-title-md font-title">Customer</h3>
+              <div className="flex flex-col gap-sm text-body-sm">
+                <div className="flex justify-between gap-md"><span className="text-light-on-surface-variant dark:text-dark-on-surface-variant">Name</span><span className="font-medium">{b.customerId?.name || b.customerDetails.name}</span></div>
+                <div className="flex justify-between gap-md"><span className="text-light-on-surface-variant dark:text-dark-on-surface-variant">Phone</span><span className="font-medium tabular-nums">{b.customerDetails.phone}</span></div>
+                <div className="flex justify-between gap-md"><span className="text-light-on-surface-variant dark:text-dark-on-surface-variant">Email</span><span className="font-medium truncate">{b.customerDetails.email}</span></div>
+                {b.customerId && (
+                  <div className="flex justify-between gap-md">
+                    <span className="text-light-on-surface-variant dark:text-dark-on-surface-variant">Account</span>
+                    <Link className="text-info dark:text-taxi-amber hover:underline font-medium" to="/customers">
+                      Customer account{b.customerId.isActive === false ? ' (blocked)' : ''}
+                    </Link>
+                  </div>
+                )}
+                {b.customerNote && (
+                  <div className="pt-xs text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    Note: {b.customerNote}
+                  </div>
+                )}
+              </div>
+            </article>
+          </div>
+
+          <article className="bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-xl shadow-sm flex flex-col gap-md">
+            <h3 className="text-title-md font-title">Fare breakdown</h3>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-md text-body-sm">
+              <div className="p-md rounded-sm bg-light-surface-container-low dark:bg-dark-surface-container-low">
+                <div className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Trip fare</div>
+                <div className="text-title-md font-semibold tabular-nums mt-xs">{inr(b.fare.baseFare)}</div>
+              </div>
+              <div className="p-md rounded-sm bg-light-surface-container-low dark:bg-dark-surface-container-low">
+                <div className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Driver allowance</div>
+                <div className="text-title-md font-semibold tabular-nums mt-xs">{inr(b.fare.driverAllowance)}</div>
+              </div>
+              <div className="p-md rounded-sm bg-light-surface-container-low dark:bg-dark-surface-container-low">
+                <div className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Add-ons</div>
+                <div className="text-title-md font-semibold tabular-nums mt-xs">{inr(b.fare.addonAmount)}</div>
+              </div>
+              <div className="p-md rounded-sm bg-light-surface-container-low dark:bg-dark-surface-container-low">
+                <div className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">GST</div>
+                <div className="text-title-md font-semibold tabular-nums mt-xs">{inr(b.fare.gst)}</div>
+              </div>
+              <div className="p-md rounded-sm bg-light-surface-container-low dark:bg-dark-surface-container-low">
+                <div className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Advance choice</div>
+                <div className="text-title-md font-semibold tabular-nums mt-xs">{b.payPercent}%</div>
+              </div>
+              <div className="p-md rounded-sm bg-light-surface-container-low dark:bg-dark-surface-container-low">
+                <div className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Total</div>
+                <div className="text-title-md font-bold tabular-nums mt-xs">{inr(b.fare.finalAmount)}</div>
+              </div>
+              <div className="p-md rounded-sm bg-success-container text-on-success-container">
+                <div className="text-label-sm">Paid</div>
+                <div className="text-title-md font-bold tabular-nums mt-xs">{inr(b.paidAmount)}</div>
+              </div>
+              <div className="p-md rounded-sm bg-warning-container text-on-warning-container">
+                <div className="text-label-sm">Balance</div>
+                <div className="text-title-md font-bold tabular-nums mt-xs">{inr(due)}</div>
+              </div>
+            </div>
+          </article>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-xl items-stretch">
+            <article className="bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-xl shadow-sm flex flex-col gap-md">
+              <h3 className="text-title-md font-title">Assigned driver</h3>
+              {b.driverSnapshot?.name ? (
+                <div className="flex flex-col gap-sm text-body-sm">
+                  <div className="flex justify-between gap-md"><span className="text-light-on-surface-variant dark:text-dark-on-surface-variant">Driver name</span><span className="font-medium">{b.driverSnapshot.name}</span></div>
+                  <div className="flex justify-between gap-md"><span className="text-light-on-surface-variant dark:text-dark-on-surface-variant">Mobile</span><span className="font-medium tabular-nums">{b.driverSnapshot.phone}</span></div>
+                  <div className="flex justify-between gap-md"><span className="text-light-on-surface-variant dark:text-dark-on-surface-variant">Car name</span><span className="font-medium">{b.driverSnapshot.vehicleName || '—'}</span></div>
+                  <div className="flex justify-between gap-md"><span className="text-light-on-surface-variant dark:text-dark-on-surface-variant">Car number</span><span className="font-mono font-semibold">{b.driverSnapshot.vehicleNumber || '—'}</span></div>
+                  {b.driverSnapshot.vehicleType && (
+                    <div className="flex justify-between gap-md"><span className="text-light-on-surface-variant dark:text-dark-on-surface-variant">Car type</span><span className="font-medium">{b.driverSnapshot.vehicleType}</span></div>
+                  )}
+                  {b.driverSnapshot.specialInstructions && (
+                    <p className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant pt-xs">
+                      Instructions: {b.driverSnapshot.specialInstructions}
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">No driver assigned yet.</p>
+              )}
+            </article>
+
+            <article className="bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-xl shadow-sm flex flex-col gap-md">
+              <h3 className="text-title-md font-title">Payments</h3>
+              {payments.length === 0 ? (
+                <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">No payments yet.</p>
+              ) : (
+                <div className="divide-y divide-light-outline-variant dark:divide-dark-outline-variant text-body-sm">
+                  {payments.map((p) => (
+                    <div key={p._id} className="py-sm flex items-center justify-between gap-md">
+                      <div>
+                        <div className="font-medium">{p.method || 'Payment'}{p.note ? ` · ${p.note}` : ''}</div>
+                        <div className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                          {fmtDateTime(p.paidAt || p.createdAt)}
+                        </div>
+                        {p.razorpayPaymentId && <div className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{p.razorpayPaymentId}</div>}
+                      </div>
+                      <div className="text-right flex flex-col items-end gap-xs">
+                        <div className="font-semibold tabular-nums">{inr(p.amount)}</div>
+                        <Badge status={p.status} />
+                        {p.refund?.amount > 0 && <small className="text-label-sm">refunded {inr(p.refund.amount)}</small>}
+                        {p.status === 'PAID' && p.razorpayPaymentId && (
+                          <button
+                            className="px-sm py-xs rounded-xs border border-light-outline dark:border-dark-outline text-label-sm hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant"
+                            type="button"
+                            onClick={() => setModal({ refund: p })}
+                          >
+                            Refund
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </article>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-xl items-stretch">
+            <article className="bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-xl shadow-sm flex flex-col gap-md">
+              <h3 className="text-title-md font-title">Status history</h3>
+              <ul className="flex flex-col gap-sm text-body-sm">
+                {b.statusHistory.map((h, i) => (
+                  <li key={i} className="border-l-2 border-light-outline-variant dark:border-dark-outline-variant pl-md">
+                    <div className="font-semibold">{label(h.status)}</div>
+                    <div className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                      {fmtDateTime(h.at)}
+                    </div>
+                    {h.note && <div className="text-body-sm mt-xs">{h.note}</div>}
+                  </li>
+                ))}
+              </ul>
+            </article>
+
+            <article className="bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-xl shadow-sm flex flex-col gap-md">
+              <h3 className="text-title-md font-title">Admin note (private)</h3>
+              <textarea rows={3} value={note} onChange={(e) => { setNote(e.target.value); setNoteSaved(false); }} />
+              <div className="flex items-center justify-between gap-sm">
+                <span className="text-label-sm text-success">{noteSaved ? 'Note saved.' : ''}</span>
+                <button
+                  className="px-md py-xs rounded-sm border border-light-outline dark:border-dark-outline text-label-md hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant disabled:opacity-50"
+                  disabled={busy}
+                  type="button"
+                  onClick={() =>
+                    run(async () => {
+                      await api.patch(`/admin/bookings/${b._id}/note`, { adminNote: note });
+                      setNoteSaved(true);
+                    })
+                  }
+                >
+                  Save note
+                </button>
+              </div>
+              {feedback && (
+                <div className="pt-md border-t border-light-outline-variant dark:border-dark-outline-variant">
+                  <div className="text-label-md font-semibold mb-xs">Customer rating</div>
+                  <div className="flex items-center gap-xs text-taxi-amber">
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <Icon key={n} fill={n <= feedback.rating} name="star" />
+                    ))}
+                    <span className="text-label-md text-light-on-surface dark:text-dark-on-surface ml-xs tabular-nums">
+                      {feedback.rating} / 5
+                    </span>
+                  </div>
+                  {feedback.comment && <p className="text-body-sm mt-xs">{feedback.comment}</p>}
+                </div>
+              )}
+            </article>
+          </div>
+        </div>
+
+        <aside className="xl:col-span-4 bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-xl shadow-sm flex flex-col gap-md xl:sticky xl:top-24">
+          <h3 className="text-title-md font-title">Operations actions</h3>
+          <div className="flex flex-col gap-sm">
+            {st === 'PENDING' && (
+              <>
+                <button
+                  className="w-full px-lg py-sm rounded-sm bg-success text-on-success text-label-lg font-semibold hover:opacity-90 disabled:opacity-50"
+                  disabled={busy}
+                  type="button"
+                  onClick={() => post('approve', {})}
+                >
+                  Accept &amp; ask for payment
+                </button>
+                <button
+                  className="w-full px-lg py-sm rounded-sm bg-error-container text-on-error-container text-label-lg font-semibold disabled:opacity-50"
+                  disabled={busy}
+                  type="button"
+                  onClick={() => setModal('reject')}
+                >
+                  Reject
+                </button>
+              </>
+            )}
+
+            {(st === 'CONFIRMED' || st === 'DRIVER_ASSIGNED') && (
+              <button
+                className="w-full px-lg py-sm rounded-sm bg-taxi-amber hover:bg-taxi-amber-hover text-on-taxi-amber text-label-lg font-semibold disabled:opacity-50"
+                disabled={busy}
+                type="button"
+                onClick={() => setModal('driver')}
+              >
+                {st === 'CONFIRMED' ? 'Assign driver' : 'Change driver'}
+              </button>
+            )}
+
+            {st === 'DRIVER_ASSIGNED' && (
+              <button
+                className="w-full px-lg py-sm rounded-sm border border-light-outline dark:border-dark-outline hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-label-lg disabled:opacity-50"
+                disabled={busy}
+                type="button"
+                onClick={() => setStatus('DRIVER_ON_THE_WAY')}
+              >
+                Driver on the way
+              </button>
+            )}
+
+            {(st === 'DRIVER_ASSIGNED' || st === 'DRIVER_ON_THE_WAY') && (
+              <button
+                className="w-full px-lg py-sm rounded-sm border border-light-outline dark:border-dark-outline hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-label-lg disabled:opacity-50"
+                disabled={busy}
+                type="button"
+                onClick={() => setStatus('TRIP_STARTED')}
+              >
+                Start trip
+              </button>
+            )}
+
+            {st === 'TRIP_STARTED' && (
+              <button
+                className="w-full px-lg py-sm rounded-sm bg-taxi-amber hover:bg-taxi-amber-hover text-on-taxi-amber text-label-lg font-semibold disabled:opacity-50"
+                disabled={busy}
+                type="button"
+                onClick={() => setStatus('COMPLETED')}
+              >
+                Complete trip
+              </button>
+            )}
+
+            {!['PENDING', 'REJECTED', 'CANCELLED'].includes(st) && due > 0 && (
+              <button
+                className="w-full px-lg py-sm rounded-sm bg-light-primary dark:bg-dark-surface-container text-light-on-primary dark:text-dark-on-surface text-label-lg font-semibold disabled:opacity-50"
+                disabled={busy}
+                type="button"
+                onClick={() => setModal('cash')}
+              >
+                Record cash payment
+              </button>
+            )}
+
+            {['CONFIRMED', 'DRIVER_ASSIGNED', 'DRIVER_ON_THE_WAY'].includes(st) && (
+              <button
+                className="w-full px-lg py-sm rounded-sm border border-error text-error text-label-lg hover:bg-error-container disabled:opacity-50"
+                disabled={busy}
+                type="button"
+                onClick={() => setModal('cancel')}
+              >
+                Cancel booking
+              </button>
+            )}
+
+            {['COMPLETED', 'REJECTED', 'CANCELLED'].includes(st) && due <= 0 && (
+              <span className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                No further actions.
+              </span>
+            )}
+          </div>
+
+          {st === 'CANCELLED' && b.paidAmount > 0 && (
+            <ErrorText>Customer paid {inr(b.paidAmount)} — refund it from the Payments section.</ErrorText>
           )}
-          {(st === 'CONFIRMED' || st === 'DRIVER_ASSIGNED') && (
-            <button className="btn primary" disabled={busy} onClick={() => setModal('driver')}>{st === 'CONFIRMED' ? 'Assign driver' : 'Change driver'}</button>
-          )}
-          {st === 'DRIVER_ASSIGNED' && <button className="btn" disabled={busy} onClick={() => setStatus('DRIVER_ON_THE_WAY')}>Driver on the way</button>}
-          {(st === 'DRIVER_ASSIGNED' || st === 'DRIVER_ON_THE_WAY') && <button className="btn" disabled={busy} onClick={() => setStatus('TRIP_STARTED')}>Start trip</button>}
-          {st === 'TRIP_STARTED' && <button className="btn primary" disabled={busy} onClick={() => setStatus('COMPLETED')}>Complete trip</button>}
-          {['CONFIRMED', 'DRIVER_ASSIGNED', 'DRIVER_ON_THE_WAY'].includes(st) && <button className="btn danger" disabled={busy} onClick={() => setModal('cancel')}>Cancel booking</button>}
-          {!['PENDING', 'REJECTED', 'CANCELLED'].includes(st) && due > 0 && <button className="btn" disabled={busy} onClick={() => setModal('cash')}>Record cash payment</button>}
-          {['COMPLETED', 'REJECTED', 'CANCELLED'].includes(st) && due <= 0 && <span className="muted-text">No further actions.</span>}
-        </div>
-        {st === 'CANCELLED' && b.paidAmount > 0 && <p className="error">Customer paid {inr(b.paidAmount)} — refund it from the Payments table below.</p>}
+        </aside>
       </div>
 
-      <div className="grid2">
-        <div className="card">
-          <h3>Customer</h3>
-          <p><b>{b.customerId?.name || b.customerDetails.name}</b></p>
-          <p>{b.customerDetails.phone} · {b.customerDetails.email}</p>
-          {b.customerId && <p><Link to="/customers">Customer account</Link>{b.customerId.isActive === false && ' (blocked)'}</p>}
-          {b.customerNote && <p>Note: {b.customerNote}</p>}
-        </div>
-        <div className="card">
-          <h3>Trip</h3>
-          <p>{label(b.serviceType)} · {b.tripType === 'round_trip' ? 'Round trip' : 'One way'} · {b.fare.distanceKm} km</p>
-          <p><b>Pickup:</b> {b.pickup.address}</p>
-          <p><b>Drop:</b> {b.drop.address}</p>
-          <p><b>Date:</b> {fmtDate(b.journeyDate)} at {b.journeyTime}{b.returnDate && <> · <b>Return:</b> {fmtDate(b.returnDate)} {b.returnTime}</>}</p>
-          <p><b>Cab:</b> {b.cabId?.name} ({b.cabId?.category}){b.addons.length > 0 && <> · Add-ons: {b.addons.join(', ')}</>}</p>
-        </div>
-      </div>
-
-      <div className="grid2">
-        <div className="card">
-          <h3>Fare</h3>
-          <table className="plain"><tbody>
-            <tr><td>Trip fare</td><td>{inr(b.fare.baseFare)}</td></tr>
-            {b.fare.driverAllowance > 0 && <tr><td>Driver allowance</td><td>{inr(b.fare.driverAllowance)}</td></tr>}
-            {b.fare.addonAmount > 0 && <tr><td>Add-ons</td><td>{inr(b.fare.addonAmount)}</td></tr>}
-            {b.fare.gst > 0 && <tr><td>GST</td><td>{inr(b.fare.gst)}</td></tr>}
-            <tr><td><b>Total</b></td><td><b>{inr(b.fare.finalAmount)}</b></td></tr>
-            <tr><td>Paid</td><td>{inr(b.paidAmount)}</td></tr>
-            <tr><td>Balance</td><td>{inr(due)}</td></tr>
-            <tr><td>Customer advance choice</td><td>{b.payPercent}%</td></tr>
-          </tbody></table>
-        </div>
-        <div className="card">
-          <h3>Driver</h3>
-          {b.driverSnapshot?.name ? (
-            <>
-              <p><b>{b.driverSnapshot.name}</b> · {b.driverSnapshot.phone}</p>
-              <p>{b.driverSnapshot.vehicleName} · {b.driverSnapshot.vehicleNumber} {b.driverSnapshot.vehicleType && `(${b.driverSnapshot.vehicleType})`}</p>
-              {b.driverSnapshot.specialInstructions && <p>Instructions: {b.driverSnapshot.specialInstructions}</p>}
-            </>
-          ) : <p className="muted-text">No driver assigned yet.</p>}
-        </div>
-      </div>
-
-      <div className="card scroll">
-        <h3>Payments</h3>
-        {payments.length === 0 ? <p className="muted-text">No payments yet.</p> : (
-          <table>
-            <thead><tr><th>When</th><th>Amount</th><th>Method</th><th>Status</th><th>Razorpay ID</th><th /></tr></thead>
-            <tbody>
-              {payments.map((p) => (
-                <tr key={p._id}>
-                  <td>{fmtDateTime(p.paidAt || p.createdAt)}</td>
-                  <td>{inr(p.amount)}{p.refund?.amount > 0 && <><br /><small>refunded {inr(p.refund.amount)}</small></>}</td>
-                  <td>{p.method || '—'}{p.note && <><br /><small>{p.note}</small></>}</td>
-                  <td><Badge status={p.status} /></td>
-                  <td><small>{p.razorpayPaymentId || '—'}</small></td>
-                  <td>{p.status === 'PAID' && p.razorpayPaymentId && <button className="btn" onClick={() => setModal({ refund: p })}>Refund</button>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
-
-      <div className="grid2">
-        <div className="card">
-          <h3>Status history</h3>
-          <ul className="timeline">
-            {b.statusHistory.map((h, i) => (
-              <li key={i}><b>{label(h.status)}</b> <small>{fmtDateTime(h.at)}</small>{h.note && <div>{h.note}</div>}</li>
-            ))}
-          </ul>
-        </div>
-        <div className="card">
-          <h3>Admin note (private)</h3>
-          <textarea rows={4} value={note} onChange={(e) => setNote(e.target.value)} />
-          <button className="btn" type="button" disabled={busy} onClick={() => run(() => api.patch(`/admin/bookings/${b._id}/note`, { adminNote: note }))}>Save note</button>
-          {feedback && <p style={{ marginTop: 16 }}><b>Customer rating:</b> {'★'.repeat(feedback.rating)}{'☆'.repeat(5 - feedback.rating)} {feedback.comment}</p>}
-        </div>
-      </div>
-
-      {modal === 'reject' && <ReasonModal title="Reject booking" action="Reject booking" onClose={() => setModal(null)} onSubmit={(reason) => api.post(`/admin/bookings/${b._id}/reject`, { reason }).then(() => { setModal(null); reload(); })} />}
-      {modal === 'cancel' && <ReasonModal title="Cancel booking" action="Cancel booking" onClose={() => setModal(null)} onSubmit={(note2) => api.post(`/admin/bookings/${b._id}/status`, { status: 'CANCELLED', note: note2 }).then(() => { setModal(null); reload(); })} />}
-      {modal === 'driver' && <DriverModal booking={b} onClose={() => setModal(null)} onDone={() => { setModal(null); reload(); }} />}
-      {modal === 'cash' && <CashModal booking={b} onClose={() => setModal(null)} onDone={() => { setModal(null); reload(); }} />}
-      {modal && modal.refund && <RefundModal payment={modal.refund} onClose={() => setModal(null)} onDone={() => { setModal(null); reload(); }} />}
-    </>
+      {modal === 'reject' && (
+        <ReasonModal
+          action="Reject booking"
+          title="Reject booking"
+          onClose={() => setModal(null)}
+          onSubmit={(reason) =>
+            api.post(`/admin/bookings/${b._id}/reject`, { reason }).then(() => {
+              setModal(null);
+              reload();
+            })
+          }
+        />
+      )}
+      {modal === 'cancel' && (
+        <ReasonModal
+          action="Cancel booking"
+          title="Cancel booking"
+          onClose={() => setModal(null)}
+          onSubmit={(note2) =>
+            api.post(`/admin/bookings/${b._id}/status`, { status: 'CANCELLED', note: note2 }).then(() => {
+              setModal(null);
+              reload();
+            })
+          }
+        />
+      )}
+      {modal === 'driver' && (
+        <DriverModal
+          booking={b}
+          onClose={() => setModal(null)}
+          onDone={() => {
+            setModal(null);
+            reload();
+          }}
+        />
+      )}
+      {modal === 'cash' && (
+        <CashModal
+          booking={b}
+          onClose={() => setModal(null)}
+          onDone={() => {
+            setModal(null);
+            reload();
+          }}
+        />
+      )}
+      {modal && modal.refund && (
+        <RefundModal
+          payment={modal.refund}
+          onClose={() => setModal(null)}
+          onDone={() => {
+            setModal(null);
+            reload();
+          }}
+        />
+      )}
+    </div>
   );
 }

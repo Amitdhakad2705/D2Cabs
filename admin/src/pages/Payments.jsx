@@ -11,15 +11,36 @@ function RefundModal({ payment, onClose, onDone }) {
   const [err, setErr] = useState('');
   async function go() {
     setBusy(true);
-    try { await api.post(`/admin/payments/${payment._id}/refund`, { amount: Number(amount), reason }); onDone(); } catch (e) { setErr(e.message); setBusy(false); }
+    setErr('');
+    try {
+      await api.post(`/admin/payments/${payment._id}/refund`, { amount: Number(amount), reason });
+      onDone();
+    } catch (e) {
+      setErr(e.message);
+      setBusy(false);
+    }
   }
   return (
     <Modal title="Refund payment" onClose={onClose}>
-      <p className="muted-text">Maximum refund: {inr(max)}. It is returned through Razorpay.</p>
-      <Field label="Amount (₹)"><input type="number" min="1" max={max} value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
+      <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+        Maximum refund: <strong className="text-light-on-surface dark:text-dark-on-surface">{inr(max)}</strong>. It is returned through Razorpay.
+      </p>
+      <Field label="Amount (₹)"><input max={max} min="1" type="number" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
       <Field label="Reason"><input value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
       <ErrorText>{err}</ErrorText>
-      <button className="btn danger" disabled={busy} onClick={go}>{busy ? 'Refunding…' : 'Refund'}</button>
+      <div className="flex justify-end gap-sm pt-sm">
+        <button className="px-lg py-sm rounded-sm border border-light-outline dark:border-dark-outline text-label-lg" type="button" onClick={onClose}>
+          Cancel
+        </button>
+        <button
+          className="px-lg py-sm rounded-sm bg-error text-on-error text-label-lg font-semibold disabled:opacity-50"
+          disabled={busy}
+          type="button"
+          onClick={go}
+        >
+          {busy ? 'Refunding…' : 'Refund'}
+        </button>
+      </div>
     </Modal>
   );
 }
@@ -33,36 +54,125 @@ export default function Payments() {
   const { data, error, loading, reload } = useFetch(() => api.get(`/admin/payments${qs({ status, page })}`), [status, page]);
 
   return (
-    <>
-      <h1>Payments</h1>
-      <div className="tabs">
-        {FILTERS.map((s) => <button key={s} className={`tab${status === s ? ' active' : ''}`} onClick={() => { setStatus(s); setPage(1); }}>{s ? s[0] + s.slice(1).toLowerCase() : 'All'}</button>)}
+    <div className="flex flex-col gap-xl">
+      <div className="flex flex-wrap items-center gap-sm">
+        {FILTERS.map((s) => {
+          const active = status === s;
+          return (
+            <button
+              key={s || 'ALL'}
+              className={`px-md py-sm rounded-full text-label-sm transition-colors ${
+                active
+                  ? 'bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-semibold'
+                  : 'bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant'
+              }`}
+              type="button"
+              onClick={() => {
+                setStatus(s);
+                setPage(1);
+              }}
+            >
+              {s ? s[0] + s.slice(1).toLowerCase() : 'All'}
+            </button>
+          );
+        })}
       </div>
-      <p className="muted-text">"Pending" rows are payment attempts that were started but not completed.</p>
+
+      <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+        &ldquo;Pending&rdquo; rows are payment attempts that were started but not completed.
+      </p>
+
       <ErrorText>{error}</ErrorText>
-      {loading && !data ? <Loading /> : data && (
-        <div className="card scroll">
-          <table>
-            <thead><tr><th>When</th><th>Booking</th><th>Customer</th><th>Amount</th><th>Method</th><th>Status</th><th /></tr></thead>
-            <tbody>
-              {data.payments.length === 0 && <tr><td colSpan={7} className="muted-text">No payments.</td></tr>}
-              {data.payments.map((p) => (
-                <tr key={p._id}>
-                  <td>{fmtDateTime(p.paidAt || p.createdAt)}</td>
-                  <td>{p.bookingId ? <Link to={`/bookings/${p.bookingId._id}`}>{p.bookingId.bookingId}</Link> : '—'}</td>
-                  <td>{p.bookingId?.customerDetails?.name}<br /><small>{p.bookingId?.customerDetails?.phone}</small></td>
-                  <td>{inr(p.amount)}{p.refund?.amount > 0 && <><br /><small>refunded {inr(p.refund.amount)}</small></>}</td>
-                  <td>{p.method || '—'}</td>
-                  <td><Badge status={p.status} /></td>
-                  <td>{p.status === 'PAID' && p.razorpayPaymentId && <button className="btn" onClick={() => setRefund(p)}>Refund</button>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <Pager page={data.page} pages={data.pages} onPage={setPage} />
-        </div>
+
+      <section className="bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md shadow-sm overflow-hidden">
+        {loading && !data ? (
+          <Loading />
+        ) : (
+          data && (
+            <>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead className="bg-light-surface-variant dark:bg-dark-surface-variant border-b border-light-outline-variant dark:border-dark-outline-variant">
+                    <tr>
+                      <th className="px-lg py-md text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">When</th>
+                      <th className="px-lg py-md text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">Booking</th>
+                      <th className="px-lg py-md text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">Customer</th>
+                      <th className="px-lg py-md text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant text-right">Amount</th>
+                      <th className="px-lg py-md text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">Method</th>
+                      <th className="px-lg py-md text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">Status</th>
+                      <th className="px-lg py-md text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
+                    {data.payments.length === 0 && (
+                      <tr>
+                        <td className="p-xl text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" colSpan={7}>
+                          No payments.
+                        </td>
+                      </tr>
+                    )}
+                    {data.payments.map((p) => (
+                      <tr key={p._id} className="hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low">
+                        <td className="px-lg py-md tabular-nums text-body-sm">{fmtDateTime(p.paidAt || p.createdAt)}</td>
+                        <td className="px-lg py-md font-mono text-mono-md font-semibold">
+                          {p.bookingId ? (
+                            <Link className="text-info dark:text-taxi-amber hover:underline" to={`/bookings/${p.bookingId._id}`}>
+                              {p.bookingId.bookingId}
+                            </Link>
+                          ) : (
+                            '—'
+                          )}
+                        </td>
+                        <td className="px-lg py-md">
+                          <div className="font-medium">{p.bookingId?.customerDetails?.name || '—'}</div>
+                          <div className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                            {p.bookingId?.customerDetails?.phone}
+                          </div>
+                        </td>
+                        <td className="px-lg py-md text-right tabular-nums">
+                          <div className="font-semibold">{inr(p.amount)}</div>
+                          {p.refund?.amount > 0 && (
+                            <div className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                              refunded {inr(p.refund.amount)}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-lg py-md text-body-sm">{p.method || '—'}</td>
+                        <td className="px-lg py-md"><Badge status={p.status} /></td>
+                        <td className="px-lg py-md text-right">
+                          {p.status === 'PAID' && p.razorpayPaymentId ? (
+                            <button
+                              className="px-md py-xs rounded-xs border border-light-outline dark:border-dark-outline text-label-sm hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant"
+                              type="button"
+                              onClick={() => setRefund(p)}
+                            >
+                              Refund
+                            </button>
+                          ) : (
+                            <span className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">—</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <Pager page={data.page} pages={data.pages} onPage={setPage} />
+            </>
+          )
+        )}
+      </section>
+
+      {refund && (
+        <RefundModal
+          payment={refund}
+          onClose={() => setRefund(null)}
+          onDone={() => {
+            setRefund(null);
+            reload();
+          }}
+        />
       )}
-      {refund && <RefundModal payment={refund} onClose={() => setRefund(null)} onDone={() => { setRefund(null); reload(); }} />}
-    </>
+    </div>
   );
 }

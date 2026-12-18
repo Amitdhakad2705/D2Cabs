@@ -4,7 +4,27 @@ export const inr = (n) => `₹${Math.round(n || 0).toLocaleString('en-IN')}`;
 export const fmtDate = (iso) =>
   iso ? new Date(iso).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '—';
 export const fmtDateTime = (iso) => (iso ? new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : '—');
+export const fmtHeaderToday = () =>
+  new Date().toLocaleDateString('en-IN', {
+    weekday: 'long',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'Asia/Kolkata',
+  });
 export const label = (s) => String(s || '').replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
+
+export function Icon({ name, className = 'text-title-md', fill = false }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`material-symbols-outlined ${className}`}
+      style={fill ? { fontVariationSettings: "'FILL' 1" } : undefined}
+    >
+      {name}
+    </span>
+  );
+}
 
 /** Loads data when the page opens (and again when `deps` change). */
 export function useFetch(loader, deps = []) {
@@ -24,14 +44,36 @@ export function useFetch(loader, deps = []) {
 }
 
 export function Modal({ title, onClose, children, wide }) {
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
   return (
-    <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`modal${wide ? ' wide' : ''}`}>
-        <div className="modal-head">
-          <h3>{title}</h3>
-          <button className="btn ghost" type="button" onClick={onClose} aria-label="Close">✕</button>
+    <div
+      aria-modal="true"
+      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[1px] flex items-center justify-center p-lg overflow-y-auto"
+      role="dialog"
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div
+        className={`w-full ${wide ? 'max-w-2xl' : 'max-w-lg'} max-h-[90vh] flex flex-col rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-xl text-light-on-surface dark:text-dark-on-surface`}
+      >
+        <div className="px-xl py-lg border-b border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between shrink-0">
+          <h3 className="text-title-lg font-title m-0">{title}</h3>
+          <button
+            aria-label="Close"
+            className="w-8 h-8 rounded-sm flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors"
+            type="button"
+            onClick={onClose}
+          >
+            <Icon name="close" />
+          </button>
         </div>
-        {children}
+        <div className="p-xl overflow-y-auto flex flex-col gap-md">{children}</div>
       </div>
     </div>
   );
@@ -39,31 +81,83 @@ export function Modal({ title, onClose, children, wide }) {
 
 export function Field({ label: text, children, hint }) {
   return (
-    <label className="field">
-      <span>{text}</span>
+    <label className="flex flex-col gap-xs text-body-sm">
+      <span className="text-label-md font-medium text-light-on-surface dark:text-dark-on-surface">{text}</span>
       {children}
-      {hint && <small>{hint}</small>}
+      {hint && <small className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{hint}</small>}
     </label>
   );
 }
 
-const BADGE = {
-  PENDING: 'warn', CONFIRMED: 'info', DRIVER_ASSIGNED: 'info', DRIVER_ON_THE_WAY: 'info', TRIP_STARTED: 'info',
-  COMPLETED: 'ok', REJECTED: 'bad', CANCELLED: 'bad', NOT_REQUESTED: 'muted', PARTIALLY_PAID: 'warn',
-  PAID: 'ok', FAILED: 'bad', REFUNDED: 'muted', AVAILABLE: 'ok', ON_TRIP: 'info', OFF_DUTY: 'muted',
+const BADGE_CLS = {
+  PENDING: 'bg-warning-container text-on-warning-container',
+  CONFIRMED: 'bg-info-container text-on-info-container',
+  DRIVER_ASSIGNED: 'bg-info-container text-on-info-container',
+  DRIVER_ON_THE_WAY: 'bg-purple-container text-on-purple-container',
+  TRIP_STARTED: 'bg-purple-container text-on-purple-container',
+  COMPLETED: 'bg-success-container text-on-success-container',
+  REJECTED: 'bg-error-container text-on-error-container',
+  CANCELLED: 'bg-error-container text-on-error-container',
+  NOT_REQUESTED: 'bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant',
+  PARTIALLY_PAID: 'bg-warning-container text-on-warning-container',
+  PAID: 'bg-success-container text-on-success-container',
+  FAILED: 'bg-error-container text-on-error-container',
+  REFUNDED: 'bg-info-container text-on-info-container',
+  AVAILABLE: 'bg-success-container text-on-success-container',
+  ON_TRIP: 'bg-info-container text-on-info-container',
+  OFF_DUTY: 'bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant',
 };
-export const Badge = ({ status }) => <span className={`badge ${BADGE[status] || 'muted'}`}>{label(status)}</span>;
+
+export const Badge = ({ status }) => (
+  <span className={`inline-flex items-center px-md py-xs rounded-full text-label-sm font-semibold whitespace-nowrap ${BADGE_CLS[status] || BADGE_CLS.NOT_REQUESTED}`}>
+    {label(status)}
+  </span>
+);
 
 export function Pager({ page, pages, onPage }) {
   if (!pages || pages <= 1) return null;
   return (
-    <div className="pager">
-      <button className="btn" type="button" disabled={page <= 1} onClick={() => onPage(page - 1)}>‹ Prev</button>
-      <span>Page {page} of {pages}</span>
-      <button className="btn" type="button" disabled={page >= pages} onClick={() => onPage(page + 1)}>Next ›</button>
+    <div className="px-lg py-md border-t border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+      <span className="tabular-nums">Page {page} of {pages}</span>
+      <div className="flex items-center gap-xs">
+        <button
+          className="px-md py-xs rounded-xs border border-light-outline dark:border-dark-outline hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-label-sm disabled:opacity-40 disabled:cursor-not-allowed"
+          disabled={page <= 1}
+          type="button"
+          onClick={() => onPage(page - 1)}
+        >
+          Previous
+        </button>
+        <button
+          className="px-md py-xs rounded-xs border border-light-outline dark:border-dark-outline hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-label-sm disabled:opacity-40 disabled:cursor-not-allowed"
+          disabled={page >= pages}
+          type="button"
+          onClick={() => onPage(page + 1)}
+        >
+          Next
+        </button>
+      </div>
     </div>
   );
 }
 
-export const ErrorText = ({ children }) => (children ? <p className="error">{children}</p> : null);
-export const Loading = () => <p className="muted-text">Loading…</p>;
+export const ErrorText = ({ children }) =>
+  children ? (
+    <div className="rounded-sm bg-error-container text-on-error-container px-md py-sm text-body-sm font-medium">
+      {children}
+    </div>
+  ) : null;
+
+export const SuccessText = ({ children }) =>
+  children ? (
+    <div className="rounded-sm bg-success-container text-on-success-container px-md py-sm text-body-sm font-medium">
+      {children}
+    </div>
+  ) : null;
+
+export const Loading = () => (
+  <div className="p-2xl flex items-center gap-sm text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+    <Icon name="progress_activity" className="text-title-lg animate-spin text-taxi-amber" />
+    <span>Loading…</span>
+  </div>
+);
