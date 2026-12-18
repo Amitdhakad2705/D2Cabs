@@ -71,7 +71,7 @@ export default function Footer() {
               <path d="m4.2 7 7.8 6 7.8-6" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" />
             </svg>
           </span>
-          <span>d2cabs@gmail.com</span>
+          <span>D2cabss@gmail.com</span>
         </a>
 
         <div className="d2-address">
