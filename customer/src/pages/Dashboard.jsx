@@ -343,12 +343,12 @@ function BookingCard({ booking: b, group, rating, onChanged, onViewReceipt, onRe
       : b.paymentStatus.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
   return (
-    <article className="bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded-md p-5 flex flex-col gap-4 shadow-sm">
+    <article className="smooth-card bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded-md p-5 flex flex-col gap-4 shadow-sm">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-light-border dark:border-dark-border">
         <div className="flex items-center gap-3.5 min-w-0">
           {cabImg ? (
-            <div className="w-20 h-14 rounded bg-white border border-light-border p-1 shrink-0 flex items-center justify-center overflow-hidden">
+            <div className="w-20 h-14 rounded bg-white/95 dark:bg-slate-100/95 ring-1 ring-light-border dark:ring-dark-border-strong p-1 shrink-0 flex items-center justify-center overflow-hidden">
               <img alt={b.cabId?.name || 'Cab'} src={cabImg} className="w-full h-full object-contain" />
             </div>
           ) : (
@@ -497,15 +497,30 @@ function BookingCard({ booking: b, group, rating, onChanged, onViewReceipt, onRe
               </p>
             </div>
           </div>
-          {group === 'active' && drv.phone && (
-            <a
-              href={`tel:${drv.phone}`}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded bg-navy-brand hover:bg-navy-hover text-on-navy-brand text-label-md font-semibold transition-colors self-start sm:self-center shrink-0"
-            >
-              <Icon name="call" className="text-[16px]" />
-              <span>Call Driver</span>
-            </a>
-          )}
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-center shrink-0">
+            {(group === 'active' || group === 'upcoming') && (
+              <a
+                href={`https://wa.me/?text=${encodeURIComponent(
+                  `D2Cabs Trip Details (${b.bookingId})\nRoute: ${b.pickup.address} → ${b.drop.address}\nTime: ${fmtDate(b.journeyDate)}, ${fmtTime(b.journeyTime)}\nDriver: ${drv.name} (${drv.phone || '—'})\nCab: ${drv.vehicleName || b.cabId?.name || 'Cab'} · ${drv.vehicleNumber || '—'}`
+                )}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded border border-light-border-strong dark:border-dark-border-strong bg-light-surface dark:bg-dark-surface hover:border-taxi-amber text-label-md font-semibold transition-colors"
+              >
+                <Icon name="share" className="text-[16px] text-taxi-amber" />
+                <span>Share Trip</span>
+              </a>
+            )}
+            {group === 'active' && drv.phone && (
+              <a
+                href={`tel:${drv.phone}`}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded bg-navy-brand hover:bg-navy-hover text-on-navy-brand text-label-md font-semibold transition-colors"
+              >
+                <Icon name="call" className="text-[16px]" />
+                <span>Call Driver</span>
+              </a>
+            )}
+          </div>
         </div>
       )}
 
@@ -908,8 +923,26 @@ function BookingsView({ firstName, addresses, data, onViewReceipt }) {
       </div>
 
       {data.loading ? (
-        <div className="bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded-md p-10 text-center text-body-md text-light-muted dark:text-dark-muted">
-          Loading your bookings…
+        <div className="space-y-4">
+          {[1, 2].map((n) => (
+            <div
+              key={n}
+              className="bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded-md p-5 space-y-4 animate-pulse"
+            >
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-20 h-14 rounded bg-light-surface-variant dark:bg-dark-surface-variant" />
+                  <div className="space-y-2">
+                    <div className="h-4 w-40 rounded bg-light-surface-variant dark:bg-dark-surface-variant" />
+                    <div className="h-3 w-28 rounded bg-light-surface-variant dark:bg-dark-surface-variant" />
+                  </div>
+                </div>
+                <div className="h-6 w-20 rounded-full bg-light-surface-variant dark:bg-dark-surface-variant" />
+              </div>
+              <div className="h-3 w-3/4 rounded bg-light-surface-variant dark:bg-dark-surface-variant" />
+              <div className="h-10 w-full rounded bg-light-surface-variant dark:bg-dark-surface-variant" />
+            </div>
+          ))}
         </div>
       ) : data.error ? (
         <div className="bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded-md p-10 text-center space-y-3">
@@ -997,7 +1030,19 @@ function NotificationsView({ onUnreadChange }) {
       </div>
 
       {err && <p className="text-body-sm text-error">{err}</p>}
-      {items === null && !err && <p className="text-body-md text-light-muted dark:text-dark-muted py-6 text-center">Loading…</p>}
+      {items === null && !err && (
+        <div className="space-y-3">
+          {[1, 2, 3].map((n) => (
+            <div
+              key={n}
+              className="p-4 rounded-md border border-light-border dark:border-dark-border space-y-2 animate-pulse"
+            >
+              <div className="h-4 w-48 rounded bg-light-surface-variant dark:bg-dark-surface-variant" />
+              <div className="h-3 w-full rounded bg-light-surface-variant dark:bg-dark-surface-variant" />
+            </div>
+          ))}
+        </div>
+      )}
       {items && items.length === 0 && (
         <div className="py-10 text-center space-y-2 text-light-muted dark:text-dark-muted">
           <Icon name="notifications_off" className="text-[30px]" />
@@ -1422,9 +1467,15 @@ export default function Dashboard() {
       <Navbar />
 
       {!authReady ? (
-        <main className="flex-1 flex items-center justify-center p-6">
-          <div className="bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded-lg p-8 text-center text-body-md text-light-muted dark:text-dark-muted">
-            Loading your dashboard…
+        <main className="flex-1 w-full max-w-[1280px] mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 animate-pulse">
+          <div className="hidden lg:block lg:col-span-3 h-96 rounded-md bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border" />
+          <div className="lg:col-span-9 space-y-4">
+            <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
+              {[1, 2, 3, 4].map((n) => (
+                <div key={n} className="h-28 rounded-md bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border" />
+              ))}
+            </div>
+            <div className="h-64 rounded-md bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border" />
           </div>
         </main>
       ) : !user ? (
@@ -1565,47 +1616,49 @@ export default function Dashboard() {
           <main className="flex-1 min-w-0 w-full flex flex-col gap-6">
             <DashboardStats addressCount={(user.addresses || []).length} groups={bookings.groups} />
 
-            {view === 'bookings' && (
-              <BookingsView
-                addresses={user.addresses || []}
-                data={bookings}
-                firstName={firstName}
-                onViewReceipt={setReceiptBooking}
-              />
-            )}
-            {view === 'notifications' && <NotificationsView onUnreadChange={setUnread} />}
-            {view === 'addresses' && <AddressesView user={user} setUser={setUser} />}
-            {view === 'payments' && <PaymentsView data={bookings} />}
-            {view === 'reviews' && <ReviewsView data={bookings} />}
-            {view === 'settings' && <AccountSettings user={user} onSave={setUser} onLogout={handleLogout} />}
-            {view === 'support' && (
-              <section className="bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded-md p-6 space-y-3 shadow-sm">
-                <h2 className="font-headline text-headline-md">Help &amp; Support</h2>
-                <a
-                  href="https://wa.me/918889633535"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="p-4 rounded-md border border-light-border dark:border-dark-border hover:border-taxi-amber flex items-center justify-between text-body-md font-semibold transition-colors"
-                >
-                  <span>Chat on WhatsApp</span>
-                  <Icon name="chevron_right" className="text-[20px] text-taxi-amber" />
-                </a>
-                <Link
-                  to="/faq"
-                  className="p-4 rounded-md border border-light-border dark:border-dark-border hover:border-taxi-amber flex items-center justify-between text-body-md font-semibold transition-colors"
-                >
-                  <span>FAQs</span>
-                  <Icon name="chevron_right" className="text-[20px] text-taxi-amber" />
-                </Link>
-                <Link
-                  to="/contact"
-                  className="p-4 rounded-md border border-light-border dark:border-dark-border hover:border-taxi-amber flex items-center justify-between text-body-md font-semibold transition-colors"
-                >
-                  <span>Contact Us</span>
-                  <Icon name="chevron_right" className="text-[20px] text-taxi-amber" />
-                </Link>
-              </section>
-            )}
+            <div key={view} className="animate-fade-in-up">
+              {view === 'bookings' && (
+                <BookingsView
+                  addresses={user.addresses || []}
+                  data={bookings}
+                  firstName={firstName}
+                  onViewReceipt={setReceiptBooking}
+                />
+              )}
+              {view === 'notifications' && <NotificationsView onUnreadChange={setUnread} />}
+              {view === 'addresses' && <AddressesView user={user} setUser={setUser} />}
+              {view === 'payments' && <PaymentsView data={bookings} />}
+              {view === 'reviews' && <ReviewsView data={bookings} />}
+              {view === 'settings' && <AccountSettings user={user} onSave={setUser} onLogout={handleLogout} />}
+              {view === 'support' && (
+                <section className="bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded-md p-6 space-y-3 shadow-sm">
+                  <h2 className="font-headline text-headline-md">Help &amp; Support</h2>
+                  <a
+                    href="https://wa.me/918889633535"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="p-4 rounded-md border border-light-border dark:border-dark-border hover:border-taxi-amber flex items-center justify-between text-body-md font-semibold transition-colors"
+                  >
+                    <span>Chat on WhatsApp</span>
+                    <Icon name="chevron_right" className="text-[20px] text-taxi-amber" />
+                  </a>
+                  <Link
+                    to="/faq"
+                    className="p-4 rounded-md border border-light-border dark:border-dark-border hover:border-taxi-amber flex items-center justify-between text-body-md font-semibold transition-colors"
+                  >
+                    <span>FAQs</span>
+                    <Icon name="chevron_right" className="text-[20px] text-taxi-amber" />
+                  </Link>
+                  <Link
+                    to="/contact"
+                    className="p-4 rounded-md border border-light-border dark:border-dark-border hover:border-taxi-amber flex items-center justify-between text-body-md font-semibold transition-colors"
+                  >
+                    <span>Contact Us</span>
+                    <Icon name="chevron_right" className="text-[20px] text-taxi-amber" />
+                  </Link>
+                </section>
+              )}
+            </div>
           </main>
         </div>
       )}

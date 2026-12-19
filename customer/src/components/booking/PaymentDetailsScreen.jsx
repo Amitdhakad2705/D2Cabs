@@ -12,6 +12,8 @@ export default function PaymentDetailsScreen({
   timeLine,
   customer,
   setCustomer,
+  customerNote = '',
+  setCustomerNote,
   addons,
   onToggleAddon,
   payPercent,
@@ -38,7 +40,7 @@ export default function PaymentDetailsScreen({
   const payNowAmt = Math.round((totalWithAddons * payPercent) / 100);
 
   return (
-    <div id="paymentScreen" className="flex-1 flex flex-col">
+    <div id="paymentScreen" className="flex-1 flex flex-col animate-fade-in-up">
       <BookingStageHeader
         step={3}
         routeLine={routeLine}
@@ -142,6 +144,20 @@ export default function PaymentDetailsScreen({
                       );
                     })}
                   </div>
+                </div>
+                <div className="sm:col-span-2">
+                  <label htmlFor="custNote" className="block text-label-md mb-1">
+                    Pickup Landmark / Flight No. (Optional)
+                  </label>
+                  <input
+                    id="custNote"
+                    maxLength={250}
+                    placeholder="e.g. Near C21 Mall Main Gate, or Flight 6E-2041"
+                    type="text"
+                    value={customerNote}
+                    onChange={(e) => setCustomerNote?.(e.target.value)}
+                    className="w-full h-11 px-3.5 rounded border border-light-border-strong dark:border-dark-border-strong bg-light-background dark:bg-dark-surface-variant text-[16px] sm:text-body-md focus:outline-none focus:ring-2 focus:ring-taxi-amber"
+                  />
                 </div>
               </div>
               {custError && (
@@ -283,6 +299,11 @@ export default function PaymentDetailsScreen({
               <span id="psbPayNowAmt" className="font-headline font-bold text-headline-sm text-on-taxi-amber-soft dark:text-taxi-amber tabular-nums">
                 {formatFareAmount(payNowAmt)}
               </span>
+            </div>
+
+            <div className="flex items-center gap-2 text-body-sm text-success font-medium">
+              <Icon name="verified_user" className="text-[17px] shrink-0" />
+              <span>Free cancellation up to 1 hour before pickup</span>
             </div>
 
             <button

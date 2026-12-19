@@ -79,8 +79,8 @@ export default function Footer() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 grid grid-cols-1 md:grid-cols-3 gap-10">
         <div className="space-y-4">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-md bg-taxi-amber text-on-taxi-amber flex items-center justify-center shrink-0 p-1.5 overflow-hidden">
-              <img alt="D2Cabs logo" src="/images/img_053.png" className="w-full h-full object-contain" />
+            <div className="w-11 h-11 rounded-md bg-taxi-amber text-on-taxi-amber flex items-center justify-center shrink-0 p-1 overflow-hidden">
+              <img alt="D2Cabs logo" src="/images/d2cabs-logo.png" className="w-full h-full object-contain" />
             </div>
             <div>
               <div className="font-headline font-bold text-[18px]">D2Cabs</div>

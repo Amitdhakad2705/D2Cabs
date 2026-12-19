@@ -23,11 +23,42 @@ export default function Navbar() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [hidden, setHidden] = useState(false);
   const darkMode = theme === 'dark';
 
   useEffect(() => {
     setMenuOpen(false);
+    setHidden(false);
   }, [pathname]);
+
+  useEffect(() => {
+    let lastY = window.scrollY || window.pageYOffset || 0;
+    let ticking = false;
+
+    function onScroll() {
+      const y = window.scrollY || window.pageYOffset || 0;
+      if (y <= 16) {
+        setHidden(false);
+      } else if (y > lastY && y > 80) {
+        setHidden(true);
+        setMenuOpen(false);
+      } else if (y < lastY) {
+        setHidden(false);
+      }
+      lastY = y < 0 ? 0 : y;
+      ticking = false;
+    }
+
+    function handleScroll() {
+      if (!ticking) {
+        window.requestAnimationFrame(onScroll);
+        ticking = true;
+      }
+    }
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
 
   useEffect(() => {
     function onKeyDown(e) {
@@ -40,7 +71,12 @@ export default function Navbar() {
   const firstName = String(user?.name || 'Account').trim().split(/\s+/)[0];
 
   return (
-    <header className="sticky top-0 z-40 bg-light-surface dark:bg-dark-surface border-b border-light-border dark:border-dark-border no-print">
+    <>
+      <header
+        className={`sticky top-0 z-40 bg-light-surface/95 dark:bg-dark-surface/95 backdrop-blur-sm border-b border-light-border dark:border-dark-border transition-transform duration-300 ease-out no-print ${
+          hidden && !menuOpen ? '-translate-y-full' : 'translate-y-0'
+        }`}
+      >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 lg:h-[76px] flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <button
@@ -54,8 +90,8 @@ export default function Navbar() {
           </button>
 
           <Link to="/" className="flex items-center gap-2.5 sm:gap-3 group">
-            <div className="w-9 h-9 lg:w-12 lg:h-12 rounded-md bg-taxi-amber text-on-taxi-amber flex items-center justify-center shrink-0 transition-transform group-hover:scale-[1.02] shadow-sm">
-              <Icon name="local_taxi" className="text-[20px] lg:text-[26px]" />
+            <div className="w-9 h-9 lg:w-12 lg:h-12 rounded-lg bg-taxi-amber flex items-center justify-center shrink-0 p-1 lg:p-1.5 transition-transform group-hover:scale-[1.02] shadow-sm overflow-hidden">
+              <img alt="D2Cabs logo" src="/images/d2cabs-logo.png" className="w-full h-full object-contain" />
             </div>
             <div className="leading-tight">
               <div className="font-headline font-bold text-[18px] lg:text-[20px] tracking-tight text-light-on-surface dark:text-dark-on-surface">
@@ -128,6 +164,7 @@ export default function Navbar() {
           )}
         </div>
       </div>
+    </header>
 
       {menuOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
@@ -136,8 +173,8 @@ export default function Navbar() {
             <div>
               <div className="h-16 px-4 border-b border-light-border dark:border-dark-border flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-md bg-taxi-amber text-on-taxi-amber flex items-center justify-center">
-                    <Icon name="local_taxi" className="text-[20px]" />
+                  <div className="w-9 h-9 rounded-lg bg-taxi-amber flex items-center justify-center p-1 overflow-hidden">
+                    <img alt="D2Cabs logo" src="/images/d2cabs-logo.png" className="w-full h-full object-contain" />
                   </div>
                   <span className="font-headline font-bold text-[18px] text-light-on-surface dark:text-dark-on-surface">
                     D2Cabs
@@ -210,6 +247,6 @@ export default function Navbar() {
           </div>
         </div>
       )}
-    </header>
+    </>
   );
 }

@@ -317,7 +317,7 @@ export default function DateTimeWheelModal({ mode, value, minDate, onClose, onCo
       <div
         role="dialog"
         aria-modal="true"
-        className={`w-full ${isDateMode ? 'max-w-md' : 'max-w-sm'} rounded-t-2xl md:rounded-lg max-h-[88dvh] flex flex-col bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border shadow-xl overflow-hidden`}
+        className={`animate-modal-pop w-full ${isDateMode ? 'max-w-md' : 'max-w-sm'} rounded-t-2xl md:rounded-lg max-h-[88dvh] flex flex-col bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border shadow-xl overflow-hidden`}
       >
         <div className="px-5 py-4 border-b border-light-border dark:border-dark-border flex items-center justify-between shrink-0">
           <h3 className="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface">

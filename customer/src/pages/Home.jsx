@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
-import { ADDON_PRICES, CAB_CATALOG, POPULAR_ROUTES, resolveLocationText } from '../data/cabs';
+import { ADDON_PRICES, CAB_CATALOG, POPULAR_ROUTES, estimateRouteQuick, resolveLocationText } from '../data/cabs';
 import {
   daysBetweenISO,
   formatDateDisplay,
@@ -75,6 +75,7 @@ export default function Home() {
   const [addons, setAddons] = useState([]);
   const [payPercent, setPayPercent] = useState(25);
   const [customer, setCustomer] = useState({ name: '', phone: '', email: '', gender: 'male' });
+  const [customerNote, setCustomerNote] = useState('');
   const [custError, setCustError] = useState('');
   const [submittingBooking, setSubmittingBooking] = useState(false);
 
@@ -272,6 +273,7 @@ export default function Home() {
 
   const routeLine = `${bookingInfo.from || fromLoc.label} → ${bookingInfo.to || toLoc.label}`;
   const isRound = tripMode === 'round';
+  const quickEstimate = useMemo(() => estimateRouteQuick(fromLoc, toLoc, isRound), [fromLoc, toLoc, isRound]);
   const baseTimeLine = isRound
     ? `Round Trip · ${formatDateDisplay(startDate)}, ${formatTimeDisplay(startDate)} → ${formatDateDisplay(endDate)}, ${formatTimeDisplay(endDate)}`
     : `One Way · ${formatDateDisplay(startDate)}, ${formatTimeDisplay(startDate)}`;
@@ -523,6 +525,7 @@ export default function Home() {
         returnTime: isRoundTrip ? bookingInfo.returnTimeStr : undefined,
         addons,
         payPercent,
+        customerNote: customerNote.trim(),
         customerDetails: { name, phone, email, gender: customer.gender || '' },
       });
 
@@ -830,14 +833,35 @@ export default function Home() {
                       </div>
                     )}
 
+                    {quickEstimate && !findingCabs && (
+                      <div className="animate-fade-in-up px-3.5 py-2.5 rounded-md bg-taxi-amber-soft/60 dark:bg-dark-surface-variant border border-taxi-amber/40 flex flex-wrap items-center justify-between gap-2 text-body-sm">
+                        <span className="inline-flex items-center gap-1.5 font-medium text-on-taxi-amber-soft dark:text-taxi-amber tabular-nums">
+                          <Icon name="route" className="text-[16px]" />
+                          <span>
+                            {quickEstimate.km} km · {quickEstimate.timeText}
+                          </span>
+                        </span>
+                        <span className="font-semibold text-on-taxi-amber-soft dark:text-dark-on-surface tabular-nums">
+                          Est. from ₹{quickEstimate.estFrom.toLocaleString('en-IN')}
+                        </span>
+                      </div>
+                    )}
+
+                    {findingCabs && (
+                      <div className="p-3 rounded-md bg-light-surface-variant dark:bg-dark-surface-variant border border-light-border dark:border-dark-border space-y-2 animate-pulse">
+                        <div className="h-3 w-2/3 rounded bg-light-border-strong dark:bg-dark-border-strong" />
+                        <div className="h-3 w-1/2 rounded bg-light-border-strong dark:bg-dark-border-strong" />
+                      </div>
+                    )}
+
                     <button
                       id="exploreBtn"
                       disabled={findingCabs}
                       type="button"
                       onClick={handleExploreCabs}
-                      className="w-full h-12 rounded bg-taxi-amber hover:bg-taxi-amber-hover text-on-taxi-amber font-bold text-body-lg flex items-center justify-center gap-2 transition-colors shadow-sm disabled:opacity-60"
+                      className="w-full h-12 rounded bg-taxi-amber hover:bg-taxi-amber-hover text-on-taxi-amber font-bold text-body-lg flex items-center justify-center gap-2 transition-all active:scale-[0.99] shadow-sm disabled:opacity-60"
                     >
-                      <span>{findingCabs ? 'Finding cabs…' : 'Explore Cabs'}</span>
+                      <span>{findingCabs ? 'Calculating best fares…' : 'Explore Cabs'}</span>
                       <Icon name={findingCabs ? 'progress_activity' : 'arrow_forward'} className={`text-[20px] ${findingCabs ? 'animate-spin' : ''}`} />
                     </button>
                   </div>
@@ -898,11 +922,13 @@ export default function Home() {
           bookingInfo={bookingInfo}
           custError={custError}
           customer={customer}
+          customerNote={customerNote}
           fareBreakdown={paymentBreakdown}
           payPercent={payPercent}
           perKmRate={perKmRate}
           routeLine={routeLine}
           setCustomer={setCustomer}
+          setCustomerNote={setCustomerNote}
           submitting={submittingBooking}
           timeLine={timeLine}
           onBack={() => setScreen('confirm')}
@@ -966,9 +992,18 @@ export default function Home() {
         <div
           id="toast"
           role="status"
-          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-navy-brand text-on-navy-brand border border-dark-border-strong shadow-xl text-body-sm font-medium max-w-[90vw] text-center"
+          className="animate-fade-in-up fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pl-4 pr-3 py-2.5 rounded-full bg-navy-brand text-on-navy-brand border border-dark-border-strong shadow-xl text-body-sm font-medium max-w-[90vw] flex items-center gap-2"
         >
-          {toastMsg}
+          <Icon name="info" className="text-[17px] text-taxi-amber shrink-0" />
+          <span>{toastMsg}</span>
+          <button
+            type="button"
+            aria-label="Dismiss notification"
+            onClick={() => setToastMsg('')}
+            className="w-6 h-6 rounded-full hover:bg-navy-hover flex items-center justify-center text-navy-muted hover:text-on-navy-brand shrink-0"
+          >
+            <Icon name="close" className="text-[15px]" />
+          </button>
         </div>
       )}
     </SiteLayout>

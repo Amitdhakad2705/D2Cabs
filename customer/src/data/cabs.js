@@ -40,6 +40,9 @@ export const POPULAR_ROUTES = [
     id: 'indore-ujjain',
     label: 'Indore → Ujjain',
     serviceTab: 'outstation',
+    approxKm: 58,
+    approxTime: '~1 hr',
+    estFrom: 1460,
     from: { label: 'Indore Railway Station', lat: 22.7169, lon: 75.8681 },
     to: { label: 'Ujjain (via Indore)', lat: 23.1782, lon: 75.783 },
   },
@@ -47,6 +50,9 @@ export const POPULAR_ROUTES = [
     id: 'indore-bhopal',
     label: 'Indore → Bhopal',
     serviceTab: 'outstation',
+    approxKm: 192,
+    approxTime: '~3.5 hrs',
+    estFrom: 2690,
     from: { label: 'Indore Railway Station', lat: 22.7169, lon: 75.8681 },
     to: { label: 'Bhopal, Madhya Pradesh', lat: 23.2599, lon: 77.4126 },
   },
@@ -54,6 +60,9 @@ export const POPULAR_ROUTES = [
     id: 'indore-airport',
     label: 'Indore → Airport',
     serviceTab: 'airport',
+    approxKm: 14,
+    approxTime: '~30 mins',
+    estFrom: 390,
     from: { label: 'Vijay Nagar, Indore', lat: 22.6945, lon: 75.8545 },
     to: { label: 'Indore Airport (Devi Ahilyabai Holkar)', lat: 22.7218, lon: 75.8011 },
   },
@@ -61,10 +70,41 @@ export const POPULAR_ROUTES = [
     id: 'indore-omkareshwar',
     label: 'Indore → Omkareshwar',
     serviceTab: 'outstation',
+    approxKm: 78,
+    approxTime: '~2 hrs',
+    estFrom: 1590,
     from: { label: 'Indore Railway Station', lat: 22.7169, lon: 75.8681 },
     to: { label: 'Omkareshwar, Madhya Pradesh', lat: 22.2455, lon: 76.1511 },
   },
 ];
+
+export function estimateRouteQuick(fromLoc, toLoc, isRound = false) {
+  if (!Number.isFinite(fromLoc?.lat) || !Number.isFinite(fromLoc?.lon) || !Number.isFinite(toLoc?.lat) || !Number.isFinite(toLoc?.lon)) {
+    return null;
+  }
+  const matched = POPULAR_ROUTES.find(
+    (r) => r.from.label === fromLoc.label && r.to.label === toLoc.label
+  );
+  if (matched && !isRound) {
+    return { km: matched.approxKm, timeText: matched.approxTime, estFrom: matched.estFrom };
+  }
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(toLoc.lat - fromLoc.lat);
+  const dLon = toRad(toLoc.lon - fromLoc.lon);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(fromLoc.lat)) * Math.cos(toRad(toLoc.lat)) * Math.sin(dLon / 2) ** 2;
+  const straightKm = 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  const roadKm = Math.max(5, Math.round(straightKm * 1.25));
+  const estMins = Math.max(15, Math.round((roadKm / 48) * 60));
+  const hrs = Math.floor(estMins / 60);
+  const mins = estMins % 60;
+  const timeText = hrs > 0 ? `~${hrs}h ${mins}m` : `~${mins} mins`;
+  const mult = isRound ? 2 : 1;
+  const estFrom = Math.max(390, Math.round((roadKm * 13 * mult + 200) / 10) * 10);
+  return { km: roadKm * mult, timeText, estFrom };
+}
 
 const DZIRE_CLASS_PRICING = {
   local: { baseFare: 180, perKm: 14 },

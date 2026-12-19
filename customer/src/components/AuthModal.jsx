@@ -208,12 +208,12 @@ export default function AuthModal() {
       <div
         role="dialog"
         aria-modal="true"
-        className="w-full max-w-md rounded-t-2xl md:rounded-lg max-h-[88dvh] flex flex-col bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border shadow-xl overflow-hidden"
+        className="animate-modal-pop w-full max-w-md rounded-t-2xl md:rounded-lg max-h-[88dvh] flex flex-col bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border shadow-xl overflow-hidden"
       >
         <div className="px-6 py-4 border-b border-light-border dark:border-dark-border flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded bg-taxi-amber text-on-taxi-amber flex items-center justify-center">
-              <Icon name="local_taxi" className="text-[18px]" />
+            <div className="w-9 h-9 rounded-lg bg-taxi-amber flex items-center justify-center p-1 overflow-hidden shrink-0">
+              <img alt="D2Cabs logo" src="/images/d2cabs-logo.png" className="w-full h-full object-contain" />
             </div>
             <h3 className="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface">
               {title}
