@@ -16,7 +16,11 @@ async function request(method, path, body) {
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const err = new Error(data.message || 'Something went wrong. Please try again.');
+    const fallback =
+      res.status >= 500 && Object.keys(data).length === 0
+        ? 'Backend server is not responding. Please start the backend and try again.'
+        : 'Something went wrong. Please try again.';
+    const err = new Error(data.message || fallback);
     err.status = res.status;
     throw err;
   }

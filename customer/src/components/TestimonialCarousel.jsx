@@ -1,122 +1,120 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
+import Icon from './Icon';
 
 const REVIEWS = [
-  { initials: 'RK', name: 'Rahul K.', text: 'Excellent service! The driver was on time and the car was extremely clean.' },
-  { initials: 'PS', name: 'Priya S.', text: 'Very comfortable ride and super polite driver. Highly recommend!' },
-  { initials: 'AJ', name: 'Aman J.', text: 'Smooth booking experience and on-time pickup. Will definitely book again.' },
-  { initials: 'NM', name: 'Neha M.', text: 'Clean cab, clear pricing and a safe journey with my family.' },
-  { initials: 'VS', name: 'Vikas S.', text: 'Airport pickup was perfectly on time, even for our early flight.' },
-  { initials: 'PD', name: 'Pooja D.', text: 'Quick support and a courteous driver made the trip completely stress-free.' },
+  {
+    initials: 'RK',
+    name: 'Rahul K.',
+    route: 'Indore → Ujjain · Swift Dzire',
+    text: 'Excellent service! The driver was on time and the car was extremely clean.',
+  },
+  {
+    initials: 'PS',
+    name: 'Priya S.',
+    route: 'Vijay Nagar → IDR Airport · Honda Amaze',
+    text: 'Very comfortable ride and super polite driver. Highly recommend!',
+  },
+  {
+    initials: 'AJ',
+    name: 'Aman J.',
+    route: 'Indore → Bhopal · Innova Crysta',
+    text: 'Smooth booking experience and on-time pickup. Will definitely book again.',
+  },
+  {
+    initials: 'NM',
+    name: 'Neha M.',
+    route: 'Indore → Omkareshwar · Maruti Ertiga',
+    text: 'Clean cab, clear pricing and a safe journey with my family.',
+  },
+  {
+    initials: 'VS',
+    name: 'Vikas S.',
+    route: 'Super Corridor → Airport · WagonR',
+    text: 'Airport pickup was perfectly on time, even for our early flight.',
+  },
+  {
+    initials: 'PD',
+    name: 'Pooja D.',
+    route: 'Indore → Dewas · Swift Dzire',
+    text: 'Quick support and a courteous driver made the trip completely stress-free.',
+  },
 ];
 
-const STATES = ['pos-center', 'pos-right', 'pos-far-right', 'pos-hidden', 'pos-far-left', 'pos-left'];
-
 export default function TestimonialCarousel() {
-  const [active, setActive] = useState(0);
-  const [transition, setTransition] = useState({ incoming: -1, outgoing: -1 });
-  const touchXRef = useRef(0);
-  const touchingRef = useRef(false);
-  const timerRef = useRef(null);
-  const finishRef = useRef(null);
-
-  const reducedMotion =
-    typeof window !== 'undefined' &&
-    window.matchMedia &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  const mod = useCallback((v) => ((v % REVIEWS.length) + REVIEWS.length) % REVIEWS.length, []);
-
-  const move = useCallback(
-    (direction, targetIndex) => {
-      setActive((prev) => {
-        const next = typeof targetIndex === 'number' ? mod(targetIndex) : mod(prev + direction);
-        if (next === prev) return prev;
-        setTransition({ incoming: next, outgoing: prev });
-        clearTimeout(finishRef.current);
-        finishRef.current = setTimeout(() => {
-          setTransition({ incoming: -1, outgoing: -1 });
-        }, reducedMotion ? 0 : 780);
-        return next;
-      });
-    },
-    [mod, reducedMotion]
-  );
-
-  useEffect(() => {
-    if (reducedMotion) return undefined;
-    clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => {
-      if (!touchingRef.current) move(1);
-    }, 3000);
-    return () => clearTimeout(timerRef.current);
-  }, [active, move, reducedMotion]);
-
-  useEffect(() => () => clearTimeout(finishRef.current), []);
-
-  function goTo(idx) {
-    const delta = mod(idx - active);
-    if (delta === 0) return;
-    move(delta <= REVIEWS.length / 2 ? 1 : -1, idx);
-  }
+  const [index, setIndex] = useState(0);
+  const current = REVIEWS[index];
 
   return (
-    <section aria-labelledby="reviewHeading" className="d2-section">
-      <div className="d2-review-stage">
-        <h2 className="d2-review-title" id="reviewHeading">
-          Loved By Our Riders
-        </h2>
-        <div
-          className="d2-flow-viewport"
-          onTouchStart={(e) => {
-            if (!e.touches.length) return;
-            touchingRef.current = true;
-            touchXRef.current = e.touches[0].clientX;
-            clearTimeout(timerRef.current);
-          }}
-          onTouchEnd={(e) => {
-            const delta = e.changedTouches.length ? e.changedTouches[0].clientX - touchXRef.current : 0;
-            touchingRef.current = false;
-            if (Math.abs(delta) > 38) move(delta < 0 ? 1 : -1);
-          }}
-          onTouchCancel={() => {
-            touchingRef.current = false;
-          }}
-        >
-          {REVIEWS.map((rev, i) => {
-            const posClass = STATES[mod(i - active)];
-            const extra =
-              transition.incoming === i ? ' is-incoming' : transition.outgoing === i ? ' is-outgoing' : '';
-            return (
-              <article key={rev.name} className={`d2-flow-card ${posClass}${extra}`}>
-                <span className="d2-avatar">{rev.initials}</span>
-                <div className="d2-review-stars">★★★★★</div>
-                <p>{rev.text}</p>
-                <b>{rev.name}</b>
-              </article>
-            );
-          })}
+    <div className="space-y-5">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <span className="text-label-sm uppercase tracking-wider text-on-taxi-amber-soft dark:text-taxi-amber font-bold">
+            RIDER STORIES
+          </span>
+          <h2 id="reviewHeading" className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface mt-1">
+            Trusted Across Indore
+          </h2>
         </div>
-
-        <div aria-label="Choose testimonial" className="d2-flow-dots">
-          {REVIEWS.map((rev, i) => (
-            <span
-              key={rev.name}
-              aria-current={i === active ? 'true' : 'false'}
-              aria-label={`Show testimonial ${i + 1}`}
-              className={i === active ? 'active' : ''}
-              role="button"
-              tabIndex={0}
-              onClick={() => goTo(i)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  goTo(i);
-                }
-              }}
-            />
-          ))}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            aria-label="Previous review"
+            onClick={() => setIndex((i) => (i - 1 + REVIEWS.length) % REVIEWS.length)}
+            className="w-9 h-9 rounded-full border border-light-border dark:border-dark-border flex items-center justify-center hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors"
+          >
+            <Icon name="chevron_left" className="text-[18px]" />
+          </button>
+          <button
+            type="button"
+            aria-label="Next review"
+            onClick={() => setIndex((i) => (i + 1) % REVIEWS.length)}
+            className="w-9 h-9 rounded-full border border-light-border dark:border-dark-border flex items-center justify-center hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors"
+          >
+            <Icon name="chevron_right" className="text-[18px]" />
+          </button>
         </div>
       </div>
-    </section>
+
+      <div className="p-6 rounded-lg bg-light-background dark:bg-dark-background border border-light-border dark:border-dark-border space-y-4">
+        <div className="flex items-center gap-1 text-taxi-amber">
+          {[1, 2, 3, 4, 5].map((s) => (
+            <Icon key={s} name="star" className="text-[18px]" />
+          ))}
+        </div>
+        <p className="text-body-md text-light-on-surface dark:text-dark-on-surface italic">
+          &ldquo;{current.text}&rdquo;
+        </p>
+        <div className="pt-3 border-t border-light-border dark:border-dark-border flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="w-9 h-9 rounded-full bg-navy-brand text-taxi-amber font-bold text-label-md flex items-center justify-center shrink-0">
+              {current.initials}
+            </span>
+            <div>
+              <div className="font-semibold text-body-md text-light-on-surface dark:text-dark-on-surface">
+                {current.name}
+              </div>
+              <div className="text-body-sm text-light-muted dark:text-dark-muted">{current.route}</div>
+            </div>
+          </div>
+          <span className="px-2.5 py-1 rounded-full bg-success-soft text-on-success-soft text-label-sm shrink-0">
+            Verified Ride
+          </span>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-1.5" aria-label="Choose testimonial">
+        {REVIEWS.map((rev, i) => (
+          <button
+            key={rev.name}
+            type="button"
+            aria-label={`Show review ${i + 1}`}
+            onClick={() => setIndex(i)}
+            className={`h-2 rounded-full transition-all ${
+              i === index ? 'w-6 bg-taxi-amber' : 'w-2 bg-light-border-strong dark:bg-dark-border-strong'
+            }`}
+          />
+        ))}
+      </div>
+    </div>
   );
 }

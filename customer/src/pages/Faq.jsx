@@ -5,7 +5,11 @@ import { NewsletterSection } from '../components/Footer';
 
 export default function Faq() {
   return (
-    <SiteLayout heroTitle="FAQ" title="D2Cabs — Frequently Asked Questions">
+    <SiteLayout
+      heroTitle="FAQ"
+      heroSubtitle="Quick answers about bookings, fares, driver verification, and payments with D2Cabs."
+      title="D2Cabs — Frequently Asked Questions"
+    >
       <FaqAccordion />
       <ContactHelpSection />
       <NewsletterSection />

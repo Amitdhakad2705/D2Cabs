@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { matchFallbackLocations, searchLocations } from '../../data/cabs';
+import Icon from '../Icon';
 
 export default function LocationInput({
   id,
@@ -15,8 +16,25 @@ export default function LocationInput({
   const [open, setOpen] = useState(false);
   const [searching, setSearching] = useState(false);
   const boxRef = useRef(null);
+  const localInputRef = useRef(null);
   const timerRef = useRef(null);
   const reqIdRef = useRef(0);
+
+  function setInputNode(el) {
+    localInputRef.current = el;
+    if (typeof inputRef === 'function') inputRef(el);
+    else if (inputRef && 'current' in inputRef) inputRef.current = el;
+  }
+
+  function handleClear() {
+    clearTimeout(timerRef.current);
+    reqIdRef.current += 1;
+    setSearching(false);
+    setItems([]);
+    setOpen(false);
+    onChangeText('');
+    localInputRef.current?.focus();
+  }
 
   useEffect(() => {
     function handleOutside(e) {
@@ -109,38 +127,67 @@ export default function LocationInput({
   }
 
   return (
-    <div ref={boxRef} className="field">
-      <div className="field-row">
-        <svg className="pin-icon" fill="currentColor" height="26" viewBox="0 0 24 24" width="26">
-          <path d="M12 2C7.86 2 4.5 5.36 4.5 9.5C4.5 15.15 12 22 12 22C12 22 19.5 15.15 19.5 9.5C19.5 5.36 16.14 2 12 2ZM12 12.25C10.48 12.25 9.25 11.02 9.25 9.5C9.25 7.98 10.48 6.75 12 6.75C13.52 6.75 14.75 7.98 14.75 9.5C14.75 11.02 13.52 12.25 12 12.25Z" />
-        </svg>
-        <div className="field-text">
-          <label htmlFor={id}>{label}</label>
+    <div ref={boxRef} className="relative">
+      <div className="relative flex items-center gap-2.5 px-3 py-2 rounded border border-light-border-strong dark:border-dark-border-strong bg-light-background dark:bg-dark-surface-variant focus-within:ring-2 focus-within:ring-taxi-amber focus-within:border-taxi-amber transition-colors">
+        <Icon name="location_on" className="text-[20px] text-taxi-amber shrink-0" />
+        <div className="flex-1 min-w-0">
+          <label htmlFor={id} className="block text-[11px] font-semibold uppercase tracking-wide text-light-muted dark:text-dark-muted leading-none mb-0.5">
+            {label}
+          </label>
           <input
-            ref={inputRef}
+            ref={setInputNode}
             autoComplete="off"
             id={id}
             placeholder={placeholder}
             type="text"
             value={value}
             onChange={handleInput}
+            onFocus={() => {
+              if (!value.trim()) {
+                const matches = matchFallbackLocations('');
+                setItems(matches.slice(0, 6));
+                setOpen(matches.length > 0);
+              } else if (items.length > 0) {
+                setOpen(true);
+              }
+            }}
+            className="w-full bg-transparent border-0 p-0 text-[16px] sm:text-body-md font-medium text-light-on-surface dark:text-dark-on-surface placeholder:text-light-muted/70 dark:placeholder:text-dark-muted/70 focus:outline-none focus:ring-0"
           />
         </div>
+        {value && (
+          <button
+            aria-label={`Clear ${label} location`}
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={handleClear}
+            className="w-7 h-7 rounded-full flex items-center justify-center text-light-muted hover:text-light-on-surface hover:bg-light-surface-variant dark:hover:bg-dark-surface dark:hover:text-dark-on-surface shrink-0"
+          >
+            <Icon name="close" className="text-[17px]" />
+          </button>
+        )}
       </div>
 
-      {open && (
-        <div className="suggestions show">
-          {searching && <div style={{ cursor: 'default', color: '#8a8a8e' }}>Searching…</div>}
-          {items.map((item, idx) => (
-            <div
-              key={`${item.label}-${idx}`}
+      {open && (items.length > 0 || searching) && (
+        <div className="absolute left-0 right-0 mt-1 z-30 rounded-md bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border shadow-xl max-h-52 overflow-y-auto">
+          {searching && (
+            <div className="px-3.5 py-2 text-body-sm text-light-muted dark:text-dark-muted flex items-center gap-2 border-b border-light-border dark:border-dark-border">
+              <Icon name="progress_activity" className="text-[16px] animate-spin text-taxi-amber" />
+              <span>Searching locations…</span>
+            </div>
+          )}
+          {items.map((item) => (
+            <button
+              key={item.label}
+              type="button"
               onMouseDown={(e) => {
                 e.preventDefault();
                 handleSelect(item);
               }}
+              className="w-full text-left px-3.5 py-2.5 text-body-sm text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant flex items-center gap-2 border-b last:border-b-0 border-light-border/50 dark:border-dark-border/50"
             >
-              {item.label}
-            </div>
+              <Icon name="location_on" className="text-[16px] text-taxi-amber shrink-0" />
+              <span className="truncate">{item.label}</span>
+            </button>
           ))}
         </div>
       )}

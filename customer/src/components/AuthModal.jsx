@@ -1,41 +1,29 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
+import Icon from './Icon';
 
 function PasswordInput({ id, placeholder, value, onChange }) {
   const [visible, setVisible] = useState(false);
 
   return (
-    <div className="d2-field">
-      <div className="d2-field-row">
-        <input
-          id={id}
-          placeholder={placeholder}
-          type={visible ? 'text' : 'password'}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-        />
-        <button
-          aria-label={visible ? 'Hide password' : 'Show password'}
-          className="d2-pass-toggle"
-          type="button"
-          onClick={() => setVisible((v) => !v)}
-        >
-          <svg className="d2-eye-icon" viewBox="0 0 24 24">
-            {visible ? (
-              <>
-                <path d="M2 2l20 20" />
-                <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 10.5 8 10.5 8a18.5 18.5 0 0 1-2.16 3.19m-3.35 2.98A9.12 9.12 0 0 1 12 20c-7 0-10.5-8-10.5-8a18.5 18.5 0 0 1 4.22-5.94" />
-              </>
-            ) : (
-              <>
-                <path d="M1.5 12S5 5 12 5s10.5 7 10.5 7-3.5 7-10.5 7S1.5 12 1.5 12Z" />
-                <circle cx="12" cy="12" r="3" />
-              </>
-            )}
-          </svg>
-        </button>
-      </div>
+    <div className="relative">
+      <input
+        id={id}
+        placeholder={placeholder}
+        type={visible ? 'text' : 'password'}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="w-full min-h-[44px] pl-3.5 pr-10 rounded border border-light-border-strong dark:border-dark-border-strong bg-light-background dark:bg-dark-surface-variant text-[16px] sm:text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-taxi-amber focus:border-taxi-amber"
+      />
+      <button
+        aria-label={visible ? 'Hide password' : 'Show password'}
+        type="button"
+        onClick={() => setVisible((v) => !v)}
+        className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded flex items-center justify-center text-light-muted dark:text-dark-muted hover:text-light-on-surface dark:hover:text-dark-on-surface"
+      >
+        <Icon name={visible ? 'visibility_off' : 'visibility'} className="text-[19px]" />
+      </button>
     </div>
   );
 }
@@ -64,7 +52,14 @@ export default function AuthModal() {
   const [forgotBusy, setForgotBusy] = useState(false);
 
   useEffect(() => {
-    if (!modalPanel) return undefined;
+    if (!modalPanel) {
+      setOtpStage(false);
+      setForgotOtp('');
+      setForgotNewPass('');
+      setForgotErr('');
+      setForgotHint('');
+      return undefined;
+    }
     const prevHtml = document.documentElement.style.overflow;
     const prevBody = document.body.style.overflow;
     document.documentElement.style.overflow = 'hidden';
@@ -132,6 +127,21 @@ export default function AuthModal() {
     }
   }
 
+  async function handleResendOtp() {
+    const identifier = forgotId.trim();
+    if (!identifier || forgotBusy) return;
+    setForgotErr('');
+    setForgotBusy(true);
+    try {
+      const r = await api.post('/auth/forgot-password', { identifier });
+      setForgotHint(r.message || 'If an account exists, a new 6-digit OTP has been sent.');
+    } catch (err) {
+      setForgotErr(err.message);
+    } finally {
+      setForgotBusy(false);
+    }
+  }
+
   async function handleForgotSubmit(e) {
     e.preventDefault();
     setForgotErr('');
@@ -184,27 +194,52 @@ export default function AuthModal() {
     }
   }
 
+  const title =
+    modalPanel === 'login' ? 'Login to D2Cabs' : modalPanel === 'signup' ? 'Create Account' : 'Reset Password';
+
   return (
     <div
-      className="d2-auth-overlay open"
       id="d2AuthOverlay"
       onClick={(e) => {
         if (e.target === e.currentTarget) closeAuth();
       }}
+      className="fixed inset-0 z-50 bg-navy-brand/60 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-4"
     >
-      <div className="d2-auth-card" role="dialog" aria-modal="true">
-        <button aria-label="Close" className="d2-auth-close" id="d2AuthClose" type="button" onClick={closeAuth}>
-          <svg viewBox="0 0 24 24">
-            <path d="M6 6l12 12M18 6L6 18" />
-          </svg>
-        </button>
+      <div
+        role="dialog"
+        aria-modal="true"
+        className="w-full max-w-md rounded-t-2xl md:rounded-lg max-h-[88dvh] flex flex-col bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border shadow-xl overflow-hidden"
+      >
+        <div className="px-6 py-4 border-b border-light-border dark:border-dark-border flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded bg-taxi-amber text-on-taxi-amber flex items-center justify-center">
+              <Icon name="local_taxi" className="text-[18px]" />
+            </div>
+            <h3 className="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface">
+              {title}
+            </h3>
+          </div>
+          <button
+            id="d2AuthClose"
+            aria-label="Close"
+            type="button"
+            onClick={closeAuth}
+            className="w-11 h-11 rounded flex items-center justify-center hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface"
+          >
+            <Icon name="close" className="text-[20px]" />
+          </button>
+        </div>
 
-        {modalPanel === 'login' && (
-          <form className="d2-auth-panel" id="d2LoginPanel" onSubmit={handleLoginSubmit}>
-            <h3 className="d2-auth-title">Welcome Back</h3>
-            <p className="d2-auth-sub">Login to book faster with D2Cabs</p>
-            <div className="d2-field">
-              <div className="d2-field-row">
+        <div className="p-6 space-y-4 overflow-y-auto flex-1">
+          {modalPanel === 'login' && (
+            <form id="d2LoginPanel" onSubmit={handleLoginSubmit} className="space-y-4">
+              <p className="text-body-sm text-light-muted dark:text-dark-muted">
+                Login to book faster with D2Cabs
+              </p>
+              <div>
+                <label htmlFor="loginIdentifier" className="block text-label-md text-light-on-surface dark:text-dark-on-surface mb-1.5">
+                  Mobile Number or Email
+                </label>
                 <input
                   autoCapitalize="none"
                   id="loginIdentifier"
@@ -212,47 +247,87 @@ export default function AuthModal() {
                   type="text"
                   value={loginId}
                   onChange={(e) => setLoginId(e.target.value)}
+                  className="w-full min-h-[44px] px-3.5 rounded border border-light-border-strong dark:border-dark-border-strong bg-light-background dark:bg-dark-surface-variant text-[16px] sm:text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-taxi-amber"
                 />
               </div>
-            </div>
-            <PasswordInput
-              id="loginPassword"
-              placeholder="Enter password"
-              value={loginPass}
-              onChange={setLoginPass}
-            />
-            <button className="d2-auth-submit" disabled={loginBusy} id="loginSubmitBtn" type="submit">
-              {loginBusy ? 'Logging in…' : 'Login'}
-            </button>
-            <div className="d2-auth-links">
-              <a onClick={() => { setAuthNotice(''); setModalPanel('forgot'); }}>Forgot password?</a>
-              <a onClick={() => { setAuthNotice(''); setModalPanel('signup'); }}>Create account</a>
-            </div>
-            {(authNotice || loginErr) && (
-              <p className="d2-auth-error" id="loginError" style={authNotice ? { color: '#0a8a3f' } : undefined}>
-                {authNotice || loginErr}
-              </p>
-            )}
-          </form>
-        )}
+              <div>
+                <label htmlFor="loginPassword" className="block text-label-md text-light-on-surface dark:text-dark-on-surface mb-1.5">
+                  Password
+                </label>
+                <PasswordInput
+                  id="loginPassword"
+                  placeholder="Enter password"
+                  value={loginPass}
+                  onChange={setLoginPass}
+                />
+              </div>
+              <div className="flex items-center justify-between text-body-sm">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthNotice('');
+                    setModalPanel('forgot');
+                  }}
+                  className="text-info dark:text-taxi-amber hover:underline font-medium"
+                >
+                  Forgot password?
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthNotice('');
+                    setModalPanel('signup');
+                  }}
+                  className="text-light-muted dark:text-dark-muted hover:text-light-on-surface dark:hover:text-dark-on-surface font-medium"
+                >
+                  Create account
+                </button>
+              </div>
+              <button
+                id="loginSubmitBtn"
+                disabled={loginBusy}
+                type="submit"
+                className="w-full h-11 rounded bg-taxi-amber hover:bg-taxi-amber-hover text-on-taxi-amber font-semibold text-label-lg transition-colors disabled:opacity-60"
+              >
+                {loginBusy ? 'Logging in…' : 'Login'}
+              </button>
+              {(authNotice || loginErr) && (
+                <div
+                  id="loginError"
+                  className={`p-3 rounded text-body-sm font-medium ${
+                    authNotice
+                      ? 'bg-success-soft text-on-success-soft'
+                      : 'bg-error-soft text-on-error-soft'
+                  }`}
+                >
+                  {authNotice || loginErr}
+                </div>
+              )}
+            </form>
+          )}
 
-        {modalPanel === 'signup' && (
-          <form className="d2-auth-panel" id="d2SignupPanel" onSubmit={handleSignupSubmit}>
-            <h3 className="d2-auth-title">Create Account</h3>
-            <p className="d2-auth-sub">Save your details, book rides in seconds</p>
-            <div className="d2-field">
-              <div className="d2-field-row">
+          {modalPanel === 'signup' && (
+            <form id="d2SignupPanel" onSubmit={handleSignupSubmit} className="space-y-3.5">
+              <p className="text-body-sm text-light-muted dark:text-dark-muted">
+                Save your details, book rides in seconds
+              </p>
+              <div>
+                <label htmlFor="signupName" className="block text-label-md text-light-on-surface dark:text-dark-on-surface mb-1">
+                  Full Name
+                </label>
                 <input
                   id="signupName"
                   placeholder="Full Name"
                   type="text"
                   value={signupName}
                   onChange={(e) => setSignupName(e.target.value)}
+                  className="w-full min-h-[44px] px-3.5 rounded border border-light-border-strong dark:border-dark-border-strong bg-light-background dark:bg-dark-surface-variant text-[16px] sm:text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-taxi-amber"
                 />
               </div>
-            </div>
-            <div className="d2-field">
-              <div className="d2-field-row">
+              <div>
+                <label htmlFor="signupPhone" className="block text-label-md text-light-on-surface dark:text-dark-on-surface mb-1">
+                  10-Digit Mobile
+                </label>
                 <input
                   id="signupPhone"
                   inputMode="numeric"
@@ -261,11 +336,13 @@ export default function AuthModal() {
                   type="text"
                   value={signupPhone}
                   onChange={(e) => setSignupPhone(e.target.value)}
+                  className="w-full min-h-[44px] px-3.5 rounded border border-light-border-strong dark:border-dark-border-strong bg-light-background dark:bg-dark-surface-variant text-[16px] sm:text-body-md text-light-on-surface dark:text-dark-on-surface tabular-nums focus:outline-none focus:ring-2 focus:ring-taxi-amber"
                 />
               </div>
-            </div>
-            <div className="d2-field">
-              <div className="d2-field-row">
+              <div>
+                <label htmlFor="signupEmail" className="block text-label-md text-light-on-surface dark:text-dark-on-surface mb-1">
+                  Email
+                </label>
                 <input
                   autoCapitalize="none"
                   id="signupEmail"
@@ -273,49 +350,73 @@ export default function AuthModal() {
                   type="text"
                   value={signupEmail}
                   onChange={(e) => setSignupEmail(e.target.value)}
+                  className="w-full min-h-[44px] px-3.5 rounded border border-light-border-strong dark:border-dark-border-strong bg-light-background dark:bg-dark-surface-variant text-[16px] sm:text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-taxi-amber"
                 />
               </div>
-            </div>
-            <PasswordInput
-              id="signupPassword"
-              placeholder="Create password (min 8 characters)"
-              value={signupPass}
-              onChange={setSignupPass}
-            />
-            <button className="d2-auth-submit" disabled={signupBusy} id="signupSubmitBtn" type="submit">
-              {signupBusy ? 'Creating account…' : 'Sign Up'}
-            </button>
-            <div className="d2-auth-links">
-              <a onClick={() => setModalPanel('login')}>Already have an account? Login</a>
-            </div>
-            {signupErr && <p className="d2-auth-error" id="signupError">{signupErr}</p>}
-          </form>
-        )}
+              <div>
+                <label htmlFor="signupPassword" className="block text-label-md text-light-on-surface dark:text-dark-on-surface mb-1">
+                  Password
+                </label>
+                <PasswordInput
+                  id="signupPassword"
+                  placeholder="Create password (min 8 characters)"
+                  value={signupPass}
+                  onChange={setSignupPass}
+                />
+              </div>
+              <button
+                id="signupSubmitBtn"
+                disabled={signupBusy}
+                type="submit"
+                className="w-full h-11 rounded bg-taxi-amber hover:bg-taxi-amber-hover text-on-taxi-amber font-semibold text-label-lg transition-colors disabled:opacity-60"
+              >
+                {signupBusy ? 'Creating account…' : 'Sign Up'}
+              </button>
+              <div className="text-center text-body-sm">
+                <button
+                  type="button"
+                  onClick={() => setModalPanel('login')}
+                  className="text-light-muted dark:text-dark-muted hover:underline"
+                >
+                  Already have an account? Login
+                </button>
+              </div>
+              {signupErr && (
+                <div id="signupError" className="p-3 rounded bg-error-soft text-on-error-soft text-body-sm font-medium">
+                  {signupErr}
+                </div>
+              )}
+            </form>
+          )}
 
-        {modalPanel === 'forgot' && (
-          <form className="d2-auth-panel" id="d2ForgotPanel" onSubmit={handleForgotSubmit}>
-            <h3 className="d2-auth-title">Reset Password</h3>
-            <p className="d2-auth-sub" id="forgotSub">
-              {otpStage
-                ? 'Enter the 6-digit OTP sent to your registered email'
-                : 'Enter your registered mobile number or email'}
-            </p>
-            <div className="d2-field">
-              <div className="d2-field-row">
+          {modalPanel === 'forgot' && (
+            <form id="d2ForgotPanel" onSubmit={handleForgotSubmit} className="space-y-4">
+              <p id="forgotSub" className="text-body-sm text-light-muted dark:text-dark-muted">
+                {otpStage
+                  ? 'Enter the 6-digit OTP sent to your registered email'
+                  : 'Enter your registered mobile number or email'}
+              </p>
+              <div>
+                <label htmlFor="forgotPhone" className="block text-label-md text-light-on-surface dark:text-dark-on-surface mb-1.5">
+                  Mobile Number or Email
+                </label>
                 <input
                   autoCapitalize="none"
+                  disabled={otpStage}
                   id="forgotPhone"
                   placeholder="Mobile number or email"
                   type="text"
                   value={forgotId}
                   onChange={(e) => setForgotId(e.target.value)}
+                  className="w-full min-h-[44px] px-3.5 rounded border border-light-border-strong dark:border-dark-border-strong bg-light-background dark:bg-dark-surface-variant text-[16px] sm:text-body-md text-light-on-surface dark:text-dark-on-surface disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-taxi-amber"
                 />
               </div>
-            </div>
-            {otpStage && (
-              <>
-                <div className="d2-field" id="forgotOtpGroup">
-                  <div className="d2-field-row">
+              {otpStage && (
+                <>
+                  <div id="forgotOtpGroup">
+                    <label htmlFor="forgotOtp" className="block text-label-md text-light-on-surface dark:text-dark-on-surface mb-1.5">
+                      6-Digit OTP
+                    </label>
                     <input
                       id="forgotOtp"
                       inputMode="numeric"
@@ -324,28 +425,76 @@ export default function AuthModal() {
                       type="text"
                       value={forgotOtp}
                       onChange={(e) => setForgotOtp(e.target.value)}
+                      className="w-full min-h-[44px] px-3.5 rounded border border-light-border-strong dark:border-dark-border-strong bg-light-background dark:bg-dark-surface-variant font-mono text-[16px] sm:text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-taxi-amber"
                     />
                   </div>
+                  <div>
+                    <label htmlFor="forgotNewPassword" className="block text-label-md text-light-on-surface dark:text-dark-on-surface mb-1.5">
+                      New Password
+                    </label>
+                    <PasswordInput
+                      id="forgotNewPassword"
+                      placeholder="New password (min 8 chars)"
+                      value={forgotNewPass}
+                      onChange={setForgotNewPass}
+                    />
+                  </div>
+                </>
+              )}
+              <button
+                id="forgotSubmitBtn"
+                disabled={forgotBusy}
+                type="submit"
+                className="w-full h-11 rounded bg-taxi-amber hover:bg-taxi-amber-hover text-on-taxi-amber font-semibold text-label-lg transition-colors disabled:opacity-60"
+              >
+                {forgotBusy ? (otpStage ? 'Resetting…' : 'Sending…') : otpStage ? 'Reset Password' : 'Send OTP'}
+              </button>
+              <div className="flex items-center justify-between text-body-sm">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOtpStage(false);
+                    setForgotErr('');
+                    setForgotHint('');
+                    setModalPanel('login');
+                  }}
+                  className="text-light-muted dark:text-dark-muted hover:underline"
+                >
+                  Back to Login
+                </button>
+                {otpStage && (
+                  <div className="flex items-center gap-3">
+                    <button type="button" onClick={handleResendOtp} className="text-info dark:text-taxi-amber hover:underline font-medium">
+                      Resend OTP
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOtpStage(false);
+                        setForgotOtp('');
+                        setForgotErr('');
+                        setForgotHint('');
+                      }}
+                      className="text-light-muted dark:text-dark-muted hover:underline"
+                    >
+                      Change ID
+                    </button>
+                  </div>
+                )}
+              </div>
+              {forgotErr && (
+                <div id="forgotError" className="p-3 rounded bg-error-soft text-on-error-soft text-body-sm font-medium">
+                  {forgotErr}
                 </div>
-                <PasswordInput
-                  id="forgotNewPassword"
-                  placeholder="New password"
-                  value={forgotNewPass}
-                  onChange={setForgotNewPass}
-                />
-              </>
-            )}
-            <button className="d2-auth-submit" disabled={forgotBusy} id="forgotSubmitBtn" type="submit">
-              {forgotBusy ? (otpStage ? 'Resetting…' : 'Sending…') : otpStage ? 'Reset Password' : 'Send OTP'}
-            </button>
-            <div className="d2-auth-links">
-              <a onClick={() => setModalPanel('login')}>Back to login</a>
-              <span />
-            </div>
-            {forgotErr && <p className="d2-auth-error" id="forgotError">{forgotErr}</p>}
-            {forgotHint && <p className="d2-auth-hint" id="forgotHint">{forgotHint}</p>}
-          </form>
-        )}
+              )}
+              {forgotHint && (
+                <div id="forgotHint" className="p-3 rounded bg-info-soft text-on-info-soft text-body-sm font-medium">
+                  {forgotHint}
+                </div>
+              )}
+            </form>
+          )}
+        </div>
       </div>
     </div>
   );

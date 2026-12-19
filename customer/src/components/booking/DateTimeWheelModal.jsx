@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   DAY_NAMES_FULL,
   DAY_NAMES_SHORT,
@@ -6,9 +6,8 @@ import {
   formatDateDisplay,
   formatTimeDisplay,
 } from '../../utils/bookingDates';
+import Icon from '../Icon';
 
-// Matches .d2-home-page .wheel-item { height: 52px } in styles/home.css
-const ITEM_H = 52;
 const HOUR_OPTIONS = Array.from({ length: 12 }, (_, i) => (i === 0 ? 12 : i));
 const MINUTE_OPTIONS = Array.from({ length: 12 }, (_, i) => i * 5);
 const PERIOD_OPTIONS = ['AM', 'PM'];
@@ -39,125 +38,12 @@ function sameDay(a, b) {
   );
 }
 
-function WheelColumn({ items, formatItem, loop = false, selectedIndex, onChangeIndex, label }) {
-  const ref = useRef(null);
-  const timerRef = useRef(null);
-  const frameRef = useRef(false);
-  const ignoreScrollRef = useRef(false);
-
-  const renderedItems = useMemo(() => {
-    if (!loop) return items.map((item, i) => ({ item, idx: i, key: i }));
-    return Array.from({ length: 5 }, () => items)
-      .flat()
-      .map((item, physicalIdx) => ({
-        item,
-        idx: physicalIdx % items.length,
-        key: physicalIdx,
-      }));
-  }, [items, loop]);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const targetIdx = loop ? items.length * 2 + selectedIndex : selectedIndex;
-    const targetTop = targetIdx * ITEM_H;
-    if (Math.abs(el.scrollTop - targetTop) < 2) return;
-    ignoreScrollRef.current = true;
-    el.scrollTo({ top: targetTop, behavior: 'auto' });
-    const id = requestAnimationFrame(() => {
-      ignoreScrollRef.current = false;
-    });
-    return () => cancelAnimationFrame(id);
-  }, [loop, items.length, selectedIndex]);
-
-  useEffect(() => () => clearTimeout(timerRef.current), []);
-
-  function stepBy(delta) {
-    const count = items.length;
-    if (loop) {
-      onChangeIndex(((selectedIndex + delta) % count + count) % count);
-    } else {
-      onChangeIndex(Math.max(0, Math.min(count - 1, selectedIndex + delta)));
-    }
-  }
-
-  function handleScroll() {
-    if (ignoreScrollRef.current) return;
-    const el = ref.current;
-    if (!el) return;
-
-    const sync = () => {
-      const physicalIdx = Math.round(el.scrollTop / ITEM_H);
-      const count = items.length;
-      const logicalIdx = loop
-        ? ((physicalIdx % count) + count) % count
-        : Math.max(0, Math.min(count - 1, physicalIdx));
-      onChangeIndex(logicalIdx);
-      return { physicalIdx, logicalIdx };
-    };
-
-    if (!frameRef.current) {
-      frameRef.current = true;
-      requestAnimationFrame(() => {
-        frameRef.current = false;
-        sync();
-      });
-    }
-
-    clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => {
-      const { physicalIdx, logicalIdx } = sync();
-      const count = items.length;
-      const snapTop = (loop && (physicalIdx < count || physicalIdx >= count * 4)
-        ? count * 2 + logicalIdx
-        : loop
-          ? physicalIdx
-          : logicalIdx) * ITEM_H;
-      if (Math.abs(el.scrollTop - snapTop) >= 1) {
-        ignoreScrollRef.current = true;
-        el.scrollTo({ top: snapTop, behavior: 'auto' });
-        requestAnimationFrame(() => {
-          ignoreScrollRef.current = false;
-        });
-      }
-    }, 60);
-  }
-
-  return (
-    <div className="wheel-col">
-      <button
-        aria-label={`Previous ${label}`}
-        className="wheel-step-btn"
-        type="button"
-        onClick={() => stepBy(-1)}
-      >
-        ▲
-      </button>
-      <div ref={ref} className="wheel" onScroll={handleScroll}>
-        <div className="wheel-pad" />
-        {renderedItems.map((entry) => (
-          <div
-            key={entry.key}
-            className={`wheel-item${entry.idx === selectedIndex ? ' selected' : ''}`}
-            data-idx={entry.idx}
-            onClick={() => onChangeIndex(entry.idx)}
-          >
-            {formatItem(entry.item)}
-          </div>
-        ))}
-        <div className="wheel-pad" />
-      </div>
-      <button
-        aria-label={`Next ${label}`}
-        className="wheel-step-btn"
-        type="button"
-        onClick={() => stepBy(1)}
-      >
-        ▼
-      </button>
-    </div>
-  );
-}
+const MODAL_TITLES = {
+  startDate: 'Select Pickup Date',
+  startTime: 'Select Pickup Time',
+  endDate: 'Select Return Date',
+  endTime: 'Select Return Time',
+};
 
 function DateCalendarBody({ selectedDate, minSelectableDate, maxSelectableDate, onSelectDate }) {
   const [viewMonth, setViewMonth] = useState(
@@ -190,13 +76,9 @@ function DateCalendarBody({ selectedDate, minSelectableDate, maxSelectableDate, 
     return list;
   }, [viewMonth]);
 
-  const shiftMonth = (delta) => {
-    setViewMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() + delta, 1));
-  };
-
   return (
-    <div className="d2-cal-wrap">
-      <div className="d2-cal-shortcuts">
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
         {[
           { label: 'Today', date: today },
           { label: 'Tomorrow', date: tomorrow },
@@ -206,50 +88,53 @@ function DateCalendarBody({ selectedDate, minSelectableDate, maxSelectableDate, 
           return (
             <button
               key={item.label}
-              className={`d2-cal-chip${active ? ' active' : ''}`}
               disabled={disabled}
               type="button"
               onClick={() => onSelectDate(item.date)}
+              className={`px-3 py-1.5 rounded-full text-label-md border transition-colors disabled:opacity-40 ${
+                active
+                  ? 'bg-taxi-amber-soft border-taxi-amber text-on-taxi-amber-soft'
+                  : 'border-light-border dark:border-dark-border text-light-muted dark:text-dark-muted hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant'
+              }`}
             >
-              {item.label} · {item.date.getDate()} {MONTH_NAMES_SHORT[item.date.getMonth()]}
+              {item.label} ({item.date.getDate()} {MONTH_NAMES_SHORT[item.date.getMonth()]})
             </button>
           );
         })}
       </div>
 
-      <div className="d2-cal-nav">
+      <div className="flex items-center justify-between">
         <button
           aria-label="Previous month"
-          className="d2-cal-nav-btn"
           disabled={!canPrev}
           type="button"
-          onClick={() => shiftMonth(-1)}
+          onClick={() => setViewMonth((p) => new Date(p.getFullYear(), p.getMonth() - 1, 1))}
+          className="w-9 h-9 rounded flex items-center justify-center border border-light-border dark:border-dark-border disabled:opacity-40 hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant"
         >
-          ‹
+          <Icon name="chevron_left" className="text-[18px]" />
         </button>
-        <div className="d2-cal-month">
+        <span className="font-semibold text-body-lg text-light-on-surface dark:text-dark-on-surface">
           {MONTH_NAMES_FULL[viewMonth.getMonth()]} {viewMonth.getFullYear()}
-        </div>
+        </span>
         <button
           aria-label="Next month"
-          className="d2-cal-nav-btn"
           disabled={!canNext}
           type="button"
-          onClick={() => shiftMonth(1)}
+          onClick={() => setViewMonth((p) => new Date(p.getFullYear(), p.getMonth() + 1, 1))}
+          className="w-9 h-9 rounded flex items-center justify-center border border-light-border dark:border-dark-border disabled:opacity-40 hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant"
         >
-          ›
+          <Icon name="chevron_right" className="text-[18px]" />
         </button>
       </div>
 
-      <div className="d2-cal-weekdays">
+      <div className="grid grid-cols-7 gap-1 text-center">
         {DAY_NAMES_SHORT.map((d) => (
-          <span key={d}>{d}</span>
+          <div key={d} className="py-1 text-label-md text-light-muted dark:text-dark-muted">
+            {d}
+          </div>
         ))}
-      </div>
-
-      <div className="d2-cal-grid">
         {cells.map((cellDate, idx) => {
-          if (!cellDate) return <span key={`empty-${idx}`} className="d2-cal-empty" />;
+          if (!cellDate) return <div key={`empty-${idx}`} />;
           const disabled = cellDate < minSelectableDate || cellDate > maxSelectableDate;
           const isSelected = sameDay(cellDate, selectedDate);
           const isToday = sameDay(cellDate, today);
@@ -257,10 +142,18 @@ function DateCalendarBody({ selectedDate, minSelectableDate, maxSelectableDate, 
             <button
               key={cellDate.getTime()}
               aria-label={formatDateDisplay(cellDate)}
-              className={`d2-cal-day${isSelected ? ' selected' : ''}${isToday ? ' today' : ''}`}
               disabled={disabled}
               type="button"
               onClick={() => onSelectDate(cellDate)}
+              className={`h-9 rounded text-body-sm tabular-nums font-medium transition-colors ${
+                isSelected
+                  ? 'bg-taxi-amber text-on-taxi-amber font-bold shadow-sm'
+                  : disabled
+                    ? 'text-light-muted/40 dark:text-dark-muted/40 cursor-not-allowed'
+                    : isToday
+                      ? 'border border-taxi-amber text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant'
+                      : 'hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface'
+              }`}
             >
               {cellDate.getDate()}
             </button>
@@ -270,13 +163,6 @@ function DateCalendarBody({ selectedDate, minSelectableDate, maxSelectableDate, 
     </div>
   );
 }
-
-const MODAL_TITLES = {
-  startDate: 'Select Pickup Date',
-  startTime: 'Select Pickup Time',
-  endDate: 'Select Return Date',
-  endTime: 'Select Return Time',
-};
 
 export default function DateTimeWheelModal({ mode, value, minDate, onClose, onConfirm }) {
   const isDateMode = mode === 'startDate' || mode === 'endDate';
@@ -298,8 +184,7 @@ export default function DateTimeWheelModal({ mode, value, minDate, onClose, onCo
   }, [mode, minDate, today]);
 
   const baseDate = useMemo(() => {
-    const d = value instanceof Date && !Number.isNaN(value.getTime()) ? new Date(value) : new Date();
-    return d;
+    return value instanceof Date && !Number.isNaN(value.getTime()) ? new Date(value) : new Date();
   }, [value]);
 
   const [pickedDay, setPickedDay] = useState(() => {
@@ -333,6 +218,15 @@ export default function DateTimeWheelModal({ mode, value, minDate, onClose, onCo
     setInlineErr('');
   }, [baseDate, minSelectableDay, initialTime, mode]);
 
+  useEffect(() => {
+    if (!mode) return undefined;
+    function onKeyDown(e) {
+      if (e.key === 'Escape') onClose();
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mode, onClose]);
+
   if (!mode) return null;
 
   const hour12 = HOUR_OPTIONS[hourIdx];
@@ -348,11 +242,25 @@ export default function DateTimeWheelModal({ mode, value, minDate, onClose, onCo
     previewDate.setHours(h24, minute, 0, 0);
   }
 
+  function stepHour(delta) {
+    setHourIdx((idx) => (idx + delta + HOUR_OPTIONS.length) % HOUR_OPTIONS.length);
+    setInlineErr('');
+  }
+
+  function stepMinute(deltaSteps) {
+    setMinuteIdx((idx) => (idx + deltaSteps + MINUTE_OPTIONS.length) % MINUTE_OPTIONS.length);
+    setInlineErr('');
+  }
+
+  function togglePeriod() {
+    setPeriodIdx((idx) => (idx === 0 ? 1 : 0));
+    setInlineErr('');
+  }
+
   function handleContinue() {
     if (mode === 'startDate') {
       const next = new Date(pickedDay);
       next.setHours(baseDate.getHours(), baseDate.getMinutes(), 0, 0);
-      // If switching back to Today leaves the previous time in the past, move ahead 90m.
       if (next < new Date()) {
         const soon = new Date(Date.now() + 90 * 60 * 1000);
         const roundedMin = Math.ceil(soon.getMinutes() / 5) * 5;
@@ -401,93 +309,167 @@ export default function DateTimeWheelModal({ mode, value, minDate, onClose, onCo
 
   return (
     <div
-      className="modal-overlay show"
+      className="fixed inset-0 z-50 bg-navy-brand/60 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="modal-sheet">
-        <div className="modal-header">
-          <h2>{MODAL_TITLES[mode] || 'Select Date & Time'}</h2>
-          <button aria-label="Close" className="modal-close" type="button" onClick={onClose}>
-            ✕
+      <div
+        role="dialog"
+        aria-modal="true"
+        className={`w-full ${isDateMode ? 'max-w-md' : 'max-w-sm'} rounded-t-2xl md:rounded-lg max-h-[88dvh] flex flex-col bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border shadow-xl overflow-hidden`}
+      >
+        <div className="px-5 py-4 border-b border-light-border dark:border-dark-border flex items-center justify-between shrink-0">
+          <h3 className="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface">
+            {MODAL_TITLES[mode] || 'Select Date & Time'}
+          </h3>
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={onClose}
+            className="w-11 h-11 rounded flex items-center justify-center hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface"
+          >
+            <Icon name="close" className="text-[20px]" />
           </button>
         </div>
 
-        {isDateMode ? (
-          <DateCalendarBody
-            maxSelectableDate={maxDate}
-            minSelectableDate={minSelectableDay}
-            selectedDate={pickedDay}
-            onSelectDate={(d) => {
-              setPickedDay(d);
-              setInlineErr('');
-            }}
-          />
-        ) : (
-          <>
-            <div className="wheel-label wheel-guide is-time">
-              <span>Hour</span>
-              <span>Minute</span>
-              <span>AM / PM</span>
-            </div>
+        <div className="p-5 space-y-4 overflow-y-auto flex-1">
+          {isDateMode ? (
+            <DateCalendarBody
+              maxSelectableDate={maxDate}
+              minSelectableDate={minSelectableDay}
+              selectedDate={pickedDay}
+              onSelectDate={(d) => {
+                setPickedDay(d);
+                setInlineErr('');
+              }}
+            />
+          ) : (
+            <div className="space-y-4">
+              <div className="grid grid-cols-3 gap-3 text-center text-label-md text-light-muted dark:text-dark-muted">
+                <span>Hour</span>
+                <span>Minute</span>
+                <span>AM / PM</span>
+              </div>
+              <div className="grid grid-cols-3 gap-3 items-center text-center">
+                <div className="flex flex-col items-center gap-2">
+                  <button
+                    type="button"
+                    aria-label="Increase hour"
+                    onClick={() => stepHour(1)}
+                    className="w-10 h-9 rounded border border-light-border dark:border-dark-border hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant flex items-center justify-center"
+                  >
+                    <Icon name="keyboard_arrow_up" className="text-[20px]" />
+                  </button>
+                  <div className="w-full py-2.5 rounded bg-taxi-amber-soft text-on-taxi-amber-soft font-headline font-bold text-headline-md tabular-nums">
+                    {String(hour12).padStart(2, '0')}
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Decrease hour"
+                    onClick={() => stepHour(-1)}
+                    className="w-10 h-9 rounded border border-light-border dark:border-dark-border hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant flex items-center justify-center"
+                  >
+                    <Icon name="keyboard_arrow_down" className="text-[20px]" />
+                  </button>
+                </div>
 
-            <div className="wheel-wrap is-time">
-              <div className="wheel-highlight" />
-              <WheelColumn
-                loop
-                formatItem={(it) => String(it)}
-                items={HOUR_OPTIONS}
-                label="hour"
-                selectedIndex={hourIdx}
-                onChangeIndex={(i) => {
-                  setHourIdx(i);
-                  setInlineErr('');
-                }}
-              />
-              <WheelColumn
-                loop
-                formatItem={(it) => String(it).padStart(2, '0')}
-                items={MINUTE_OPTIONS}
-                label="minute"
-                selectedIndex={minuteIdx}
-                onChangeIndex={(i) => {
-                  setMinuteIdx(i);
-                  setInlineErr('');
-                }}
-              />
-              <WheelColumn
-                formatItem={(it) => it}
-                items={PERIOD_OPTIONS}
-                label="period"
-                selectedIndex={periodIdx}
-                onChangeIndex={(i) => {
-                  setPeriodIdx(i);
-                  setInlineErr('');
-                }}
-              />
-            </div>
-          </>
-        )}
+                <div className="flex flex-col items-center gap-2">
+                  <button
+                    type="button"
+                    aria-label="Increase minutes"
+                    onClick={() => stepMinute(1)}
+                    className="w-10 h-9 rounded border border-light-border dark:border-dark-border hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant flex items-center justify-center"
+                  >
+                    <Icon name="keyboard_arrow_up" className="text-[20px]" />
+                  </button>
+                  <div className="w-full py-2.5 rounded bg-taxi-amber-soft text-on-taxi-amber-soft font-headline font-bold text-headline-md tabular-nums">
+                    {String(minute).padStart(2, '0')}
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Decrease minutes"
+                    onClick={() => stepMinute(-1)}
+                    className="w-10 h-9 rounded border border-light-border dark:border-dark-border hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant flex items-center justify-center"
+                  >
+                    <Icon name="keyboard_arrow_down" className="text-[20px]" />
+                  </button>
+                </div>
 
-        <div className="modal-divider" />
-        <div className="modal-summary">
-          <label>{isEnd ? 'Trip End' : 'Trip Start'}</label>
-          <div className="ms-dt">
-            {isDateMode ? formatDateDisplay(previewDate) : formatTimeDisplay(previewDate)}
+                <div className="flex flex-col items-center gap-2">
+                  <button
+                    type="button"
+                    aria-label="Toggle AM PM"
+                    onClick={togglePeriod}
+                    className="w-10 h-9 rounded border border-light-border dark:border-dark-border hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant flex items-center justify-center"
+                  >
+                    <Icon name="keyboard_arrow_up" className="text-[20px]" />
+                  </button>
+                  <div className="w-full py-2.5 rounded bg-taxi-amber-soft text-on-taxi-amber-soft font-headline font-bold text-headline-md">
+                    {period}
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Toggle AM PM"
+                    onClick={togglePeriod}
+                    className="w-10 h-9 rounded border border-light-border dark:border-dark-border hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant flex items-center justify-center"
+                  >
+                    <Icon name="keyboard_arrow_down" className="text-[20px]" />
+                  </button>
+                </div>
+              </div>
+              <div className="grid grid-cols-4 gap-1.5">
+                {[0, 15, 30, 45].map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => {
+                      setMinuteIdx(MINUTE_OPTIONS.indexOf(m));
+                      setInlineErr('');
+                    }}
+                    className={`py-1 rounded text-label-md border transition-colors ${
+                      minute === m
+                        ? 'bg-taxi-amber-soft border-taxi-amber text-on-taxi-amber-soft'
+                        : 'border-light-border dark:border-dark-border text-light-muted dark:text-dark-muted hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant'
+                    }`}
+                  >
+                    :{String(m).padStart(2, '0')}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="p-3 rounded bg-light-surface-variant dark:bg-dark-surface-variant flex items-center justify-between text-body-sm gap-2">
+            <span className="text-light-muted dark:text-dark-muted shrink-0">
+              {isEnd ? 'Trip End' : 'Trip Start'}
+            </span>
+            <div className="text-right">
+              <div className="font-semibold tabular-nums text-light-on-surface dark:text-dark-on-surface">
+                {isDateMode ? formatDateDisplay(previewDate) : formatTimeDisplay(previewDate)}
+              </div>
+              <div className="text-[11px] text-light-muted dark:text-dark-muted">
+                {isDateMode
+                  ? `${DAY_NAMES_FULL[previewDate.getDay()]} · ${formatTimeDisplay(previewDate)}`
+                  : `${formatDateDisplay(previewDate)} · ${DAY_NAMES_FULL[previewDate.getDay()]}`}
+              </div>
+            </div>
           </div>
-          <div className="ms-day">
-            {isDateMode
-              ? `${DAY_NAMES_FULL[previewDate.getDay()]} · ${formatTimeDisplay(previewDate)}`
-              : `${formatDateDisplay(previewDate)} · ${DAY_NAMES_FULL[previewDate.getDay()]}`}
-          </div>
+
+          {inlineErr && (
+            <div className="p-3 rounded bg-error-soft text-on-error-soft text-body-sm font-medium">
+              {inlineErr}
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={handleContinue}
+            className="w-full h-11 rounded bg-taxi-amber hover:bg-taxi-amber-hover text-on-taxi-amber font-semibold text-label-lg transition-colors"
+          >
+            {isDateMode ? 'Confirm Date' : 'Confirm Time'}
+          </button>
         </div>
-
-        {inlineErr && <div className="error show">{inlineErr}</div>}
-
-        <button className="modal-continue" type="button" onClick={handleContinue}>
-          {isDateMode ? 'Confirm Date' : 'Confirm Time'}
-        </button>
       </div>
     </div>
   );

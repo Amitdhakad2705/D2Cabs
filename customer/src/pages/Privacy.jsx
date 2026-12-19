@@ -104,14 +104,17 @@ const PRIVACY_SECTIONS = [
 
 export default function Privacy() {
   return (
-    <SiteLayout heroTitle="Privacy Policy" title="D2Cabs — Privacy Policy">
-      <section aria-labelledby="privacyHeading" className="d2-section">
-        <h2 className="d2-heading" id="privacyHeading">
-          <span>Privacy Policy</span>
-        </h2>
-
-        <div className="privacy-intro">
-          <p>
+    <SiteLayout
+      heroTitle="Privacy Policy"
+      heroSubtitle="How D2Cabs collects, protects, and uses your booking and contact information."
+      title="D2Cabs — Privacy Policy"
+    >
+      <section aria-labelledby="privacyHeading" className="max-w-4xl mx-auto w-full px-4 sm:px-6 py-12 space-y-6">
+        <div className="rounded-lg bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border p-6 space-y-3 shadow-sm">
+          <h2 id="privacyHeading" className="font-headline text-headline-md">
+            Your Privacy Matters at D2Cabs
+          </h2>
+          <p className="text-body-md text-light-muted dark:text-dark-muted">
             At D2Cabs, we believe booking a cab should feel simple and trustworthy. When you use our website or
             services, you may share some personal information with us. This Privacy Policy explains in simple language
             what information we may collect, why we need it, how we use it, and the choices you have. We only use
@@ -119,24 +122,32 @@ export default function Privacy() {
           </p>
         </div>
 
-        <div className="privacy-legal-note">
-          <p>
-            For more information about India’s data-protection framework, you can read the{' '}
-            <a href="https://www.meity.gov.in/data-protection-act2023" rel="noopener noreferrer" target="_blank">
-              Digital Personal Data Protection Act, 2023
-            </a>
-            .
-          </p>
+        <div className="rounded-lg bg-info-soft/50 dark:bg-dark-surface-variant border border-light-border dark:border-dark-border p-4 text-body-sm text-light-on-surface dark:text-dark-on-surface">
+          For more information about India&apos;s data-protection framework, you can read the{' '}
+          <a
+            href="https://www.meity.gov.in/data-protection-act2023"
+            rel="noopener noreferrer"
+            target="_blank"
+            className="text-info dark:text-taxi-amber underline font-medium"
+          >
+            Digital Personal Data Protection Act, 2023
+          </a>
+          .
         </div>
 
-        <div className="privacy-content">
+        <div className="space-y-4">
           {PRIVACY_SECTIONS.map((sec) => (
-            <div key={sec.title} className="privacy-item">
-              <h3>{sec.title}</h3>
-              <ul>
+            <div
+              key={sec.title}
+              className="rounded-lg bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border p-6 space-y-3 shadow-sm"
+            >
+              <h3 className="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface">
+                {sec.title}
+              </h3>
+              <ul className="space-y-2 list-disc pl-5 text-body-md text-light-muted dark:text-dark-muted">
                 {sec.items.map((item, idx) => (
                   <li key={idx}>
-                    {item.label ? <strong>{item.label} </strong> : null}
+                    {item.label ? <strong className="text-light-on-surface dark:text-dark-on-surface">{item.label} </strong> : null}
                     {item.text}
                   </li>
                 ))}
@@ -144,13 +155,19 @@ export default function Privacy() {
             </div>
           ))}
 
-          <div className="privacy-item">
-            <h3>Contact D2Cabs</h3>
-            <ul>
+          <div className="rounded-lg bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border p-6 space-y-3 shadow-sm">
+            <h3 className="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface">
+              Contact D2Cabs
+            </h3>
+            <ul className="space-y-2 list-disc pl-5 text-body-md text-light-muted dark:text-dark-muted">
               <li>
                 If you have a question, concern or request about this Privacy Policy or the way we handle your
-                information, please contact the <Link to="/contact">D2Cabs team</Link> at{' '}
-                <strong>d2cabs@gmail.com</strong> or <strong>+91 88896 33535</strong>.
+                information, please contact the{' '}
+                <Link to="/contact" className="text-info dark:text-taxi-amber underline font-medium">
+                  D2Cabs team
+                </Link>{' '}
+                at <strong className="text-light-on-surface dark:text-dark-on-surface">d2cabs@gmail.com</strong> or{' '}
+                <strong className="text-light-on-surface dark:text-dark-on-surface">+91 88896 33535</strong>.
               </li>
               <li>We will try to understand your concern and respond as reasonably and clearly as possible.</li>
             </ul>

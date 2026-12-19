@@ -627,3 +627,61 @@
 [data-theme='dark'] .d2-home-page .d2-cal-day:disabled {
   color: #425569 !important;
 }
+
+/* Dark Mode for Popular Routes, Fleet Filters, Selected Banner & Result Pills */
+[data-theme='dark'] .d2-home-page .d2-loc-clear {
+  background: var(--d2-surface) !important;
+  color: var(--d2-muted) !important;
+}
+[data-theme='dark'] .d2-home-page .d2-loc-clear:hover {
+  color: var(--d2-text) !important;
+}
+[data-theme='dark'] .d2-home-page .d2-popular-label {
+  color: var(--d2-muted) !important;
+}
+[data-theme='dark'] .d2-home-page .d2-route-chip,
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-fleet-chip {
+  background: var(--d2-surface-2) !important;
+  border-color: var(--d2-border) !important;
+  color: var(--d2-text) !important;
+}
+[data-theme='dark'] .d2-home-page .d2-route-chip.active,
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-fleet-chip.active {
+  background: #235988 !important;
+  border-color: #2f6ea4 !important;
+  color: #ffffff !important;
+}
+[data-theme='dark'] .d2-home-page .d2-selected-cab-banner {
+  background: #3a2b0d !important;
+  border-color: #b45309 !important;
+  color: #fde68a !important;
+}
+[data-theme='dark'] .d2-home-page .d2-selected-cab-banner button {
+  background: rgba(253, 230, 138, 0.16) !important;
+  color: #fde68a !important;
+}
+[data-theme='dark'] .d2-home-page .d2-quote-error {
+  background: #3b171b !important;
+  border-color: #7f1d1d !important;
+  color: #fecaca !important;
+}
+[data-theme='dark'] .d2-home-page #homeScreen .explore-btn {
+  background: linear-gradient(135deg, #f59e0b 0%, #fbbf24 100%) !important;
+  color: #1e1b18 !important;
+}
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-cab-best-inline {
+  background: #3a2b0d !important;
+  border: 1px solid #b45309 !important;
+  color: #fde68a !important;
+}
+[data-theme='dark'] .d2-home-page .d2-hero-lead {
+  color: #c3d7ea !important;
+}
+[data-theme='dark'] .d2-home-page #homeScreen {
+  border: 1px solid var(--d2-border) !important;
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.45) !important;
+}
+[data-theme='dark'] .d2-home-page #d2Homepage .d2-cab:hover {
+  border-color: #366996 !important;
+}
+

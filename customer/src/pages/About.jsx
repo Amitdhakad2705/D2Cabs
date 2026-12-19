@@ -1,5 +1,6 @@
 import SiteLayout from '../components/SiteLayout';
 import { NewsletterSection } from '../components/Footer';
+import Icon from '../components/Icon';
 
 const TEAM = [
   { initials: 'DS', name: 'Devendra Singh', role: 'Founder & CEO' },
@@ -10,167 +11,164 @@ const TEAM = [
 
 const JOURNEY = [
   {
-    title: '2019 — The Beginning',
+    year: '2019',
+    title: 'The Beginning',
     desc: 'D2Cabs launched in Indore with a handful of cars and one promise: a cab you can trust.',
   },
   {
-    title: '2021 — Going Outstation',
+    year: '2021',
+    title: 'Going Outstation',
     desc: 'Expanded beyond Indore to outstation trips across Madhya Pradesh and neighbouring cities.',
   },
   {
-    title: '2023 — 2000+ Rides',
+    year: '2023',
+    title: '2000+ Rides',
     desc: 'Crossed 2000+ completed rides with a growing fleet of verified drivers.',
   },
   {
-    title: 'Today',
-    desc: 'Serving outstation, local rental, airport and corporate travel needs, every single day.',
+    year: 'Today',
+    title: 'All-in-One Mobility',
+    desc: 'Serving outstation, local rental, airport and corporate travel needs every single day.',
   },
 ];
 
 const VISION = [
   {
-    icon: '/images/img_n202.png',
-    title: 'Vision',
+    icon: 'visibility',
+    title: 'Our Vision',
     desc: 'To be the most trusted and customer-loved cab service for safe, simple travel.',
   },
   {
-    icon: '/images/img_n203.png',
-    title: 'Mission',
+    icon: 'flag',
+    title: 'Our Mission',
     desc: 'To provide reliable, affordable rides through technology and a strong driver community.',
   },
   {
-    icon: '/images/img_n204.png',
-    title: 'Goals',
-    desc: 'Expand across cities, improve customer care, set safer standards for dependable mobility.',
+    icon: 'workspace_premium',
+    title: 'Our Goals',
+    desc: 'Expand across cities, improve customer care, and set safer standards for dependable mobility.',
   },
+];
+
+const WHY_STATS = [
+  { icon: 'local_taxi', val: '2,000+', label: 'Rides completed' },
+  { icon: 'star', val: '4.9/5', label: 'Customer rating' },
+  { icon: 'support_agent', val: '24/7', label: 'Booking support' },
+  { icon: 'verified_user', val: '100%', label: 'Verified drivers' },
 ];
 
 export default function About() {
   return (
-    <SiteLayout heroTitle="About Us" title="D2Cabs — About Us">
-      <section aria-labelledby="aboutHeading" className="d2-section">
-        <div className="d2-panel about-story-panel">
-          <img alt="D2Cabs cab service" className="about-panel-image" src="/images/img_n201.jpg" />
-          <div className="about-panel-text">
-            <p>
+    <SiteLayout
+      heroTitle="About Us"
+      heroSubtitle="Built in Indore to bring punctual, transparent, and courteous cab travel to Madhya Pradesh."
+      title="D2Cabs — About Us"
+    >
+      <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 py-12 space-y-12">
+        <div className="rounded-lg bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border p-6 sm:p-8 shadow-sm grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <div className="lg:col-span-5 overflow-hidden rounded-lg bg-light-surface-variant dark:bg-dark-surface-variant">
+            <img
+              alt="D2Cabs cab service"
+              src="/images/img_n201.jpg"
+              className="w-full h-64 sm:h-72 object-cover"
+            />
+          </div>
+          <div className="lg:col-span-7 space-y-4">
+            <span className="text-label-sm uppercase tracking-wider text-on-taxi-amber-soft dark:text-taxi-amber font-bold">
+              OUR STORY
+            </span>
+            <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+              Your Journey. Our Responsibility.
+            </h2>
+            <p className="text-body-md text-light-muted dark:text-dark-muted">
               D2Cabs is an Indore-based outstation and local cab service built around one idea: your journey is our
               responsibility. We started with a simple goal — give people in Indore a cab service they can trust, with
               clean cars, verified drivers, and fair, transparent pricing.
             </p>
-            <p>
+            <p className="text-body-md text-light-muted dark:text-dark-muted">
               Whether you are heading out of town for a family trip, catching a flight, commuting for work, or just
-              need a cab for a few hours around the city, our team works to make the booking simple and the ride
-              dependable.
-            </p>
-            <p>
-              Every driver on our platform is verified, and every cab is checked for cleanliness and safety before it
-              reaches you. We are a small, local team, and we take that responsibility seriously.
+              need a cab for a few hours around the city, every driver on our platform is verified and every cab is
+              checked for cleanliness and safety before it reaches you.
             </p>
           </div>
         </div>
-      </section>
 
-      <section aria-labelledby="whyHeading" className="d2-section">
-        <h2 className="d2-heading" id="whyHeading">
-          <span>Why Choose Us</span>
-        </h2>
-        <div className="why-grid">
-          <div className="why-tile">
-            <svg viewBox="0 0 24 24">
-              <path d="M12 21s6-5.2 6-11a6 6 0 1 0-12 0c0 5.8 6 11 6 11Z" />
-              <circle cx="12" cy="10" r="2" />
-            </svg>
-            <b>2000+</b>
-            <span>Rides completed</span>
-          </div>
-          <div className="why-tile">
-            <svg viewBox="0 0 24 24">
-              <path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z" />
-            </svg>
-            <b>4.9/5</b>
-            <span>Customer rating</span>
-          </div>
-          <div className="why-tile">
-            <svg viewBox="0 0 24 24">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M12 7v5l3 2" />
-            </svg>
-            <b>24/7</b>
-            <span>Booking support</span>
-          </div>
-          <div className="why-tile">
-            <svg viewBox="0 0 24 24">
-              <path d="M12 3 5 6v5c0 4.6 2.8 8.1 7 10 4.2-1.9 7-5.4 7-10V6l-7-3Z" />
-              <path d="m9 12 2 2 4-4" />
-            </svg>
-            <b>100%</b>
-            <span>Verified drivers</span>
-          </div>
-        </div>
-      </section>
-
-      <section aria-labelledby="teamHeading" className="d2-section">
-        <h2 className="d2-heading" id="teamHeading">
-          <span>Meet Our Team</span>
-        </h2>
-        <div className="d2-team-grid">
-          {TEAM.map((m) => (
-            <div key={m.name} className="d2-panel d2-team-card">
-              <div className="d2-person-avatar">{m.initials}</div>
-              <h3>{m.name}</h3>
-              <span>{m.role}</span>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {WHY_STATS.map((s) => (
+            <div
+              key={s.label}
+              className="rounded-lg bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border p-5 text-center space-y-2 shadow-sm"
+            >
+              <div className="w-10 h-10 rounded-md bg-taxi-amber-soft text-on-taxi-amber-soft mx-auto flex items-center justify-center">
+                <Icon name={s.icon} className="text-[20px]" />
+              </div>
+              <div className="font-headline font-bold text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums">
+                {s.val}
+              </div>
+              <div className="text-body-sm text-light-muted dark:text-dark-muted">{s.label}</div>
             </div>
           ))}
         </div>
-      </section>
 
-      <section aria-labelledby="founderHeading" className="d2-section">
-        <h2 className="d2-heading" id="founderHeading">
-          <span>From Our Founder</span>
-        </h2>
-        <div className="d2-panel d2-founder-card">
-          <div className="d2-person-avatar">UD</div>
-          <h3>Upendra Dhakad</h3>
-          <span className="d2-founder-role">Founder, D2Cabs</span>
-          <p>
-            "We started D2Cabs because we wanted Indore to have a cab service we would trust with our own families.
-            Every policy we follow — verified drivers, clean cars, fair pricing — comes from that one promise."
-          </p>
-        </div>
-      </section>
-
-      <section aria-labelledby="journeyHeading" className="d2-section">
-        <h2 className="d2-heading" id="journeyHeading">
-          <span>Our Journey</span>
-        </h2>
-        <div className="d2-panel d2-journey">
-          {JOURNEY.map((step) => (
-            <div key={step.title} className="d2-journey-item">
-              <b>{step.title}</b>
-              <p>{step.desc}</p>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          {VISION.map((item) => (
+            <div
+              key={item.title}
+              className="rounded-lg bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border p-6 space-y-3 shadow-sm"
+            >
+              <div className="w-11 h-11 rounded-md bg-taxi-amber-soft text-on-taxi-amber-soft flex items-center justify-center">
+                <Icon name={item.icon} className="text-[22px]" />
+              </div>
+              <h3 className="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface">
+                {item.title}
+              </h3>
+              <p className="text-body-sm text-light-muted dark:text-dark-muted">{item.desc}</p>
             </div>
           ))}
         </div>
-      </section>
 
-      <section aria-label="Our Vision, Mission and Goals" id="ourVisionSection">
-        <div className="ov-card">
-          <div aria-hidden="true" className="ov-image" />
-          <div className="ov-content">
-            {VISION.map((row) => (
-              <div key={row.title} className="ov-row">
-                <div aria-hidden="true" className="ov-icon">
-                  <img alt="" className="ov-custom-icon" src={row.icon} />
+        <div className="space-y-4">
+          <h2 className="font-headline text-headline-md">Our Journey</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {JOURNEY.map((m) => (
+              <div
+                key={m.year}
+                className="rounded-lg bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border p-5 space-y-2 shadow-sm"
+              >
+                <span className="inline-block px-2.5 py-0.5 rounded-full bg-taxi-amber text-on-taxi-amber text-label-sm font-bold tabular-nums">
+                  {m.year}
+                </span>
+                <h3 className="font-headline font-semibold text-body-lg text-light-on-surface dark:text-dark-on-surface">
+                  {m.title}
+                </h3>
+                <p className="text-body-sm text-light-muted dark:text-dark-muted">{m.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-4">
+          <h2 className="font-headline text-headline-md">Leadership Team</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {TEAM.map((t) => (
+              <div
+                key={t.name}
+                className="rounded-lg bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border p-5 flex items-center gap-4 shadow-sm"
+              >
+                <div className="w-12 h-12 rounded-full bg-navy-brand text-taxi-amber font-headline font-bold flex items-center justify-center shrink-0">
+                  {t.initials}
                 </div>
-                <div className="ov-copy">
-                  <h3>{row.title}</h3>
-                  <p>{row.desc}</p>
+                <div>
+                  <div className="font-semibold text-body-md text-light-on-surface dark:text-dark-on-surface">
+                    {t.name}
+                  </div>
+                  <div className="text-body-sm text-light-muted dark:text-dark-muted">{t.role}</div>
                 </div>
               </div>
             ))}
           </div>
         </div>
-      </section>
+      </div>
 
       <NewsletterSection />
     </SiteLayout>

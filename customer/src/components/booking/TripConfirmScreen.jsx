@@ -1,5 +1,11 @@
-import { BookingProgress, ResultsHeader, CircleCabStrip, InfoCarousel, DetailsTabs } from './BookingWidgets';
+import {
+  BookingStageHeader,
+  CircleCabStrip,
+  InfoCarousel,
+  DetailsTabs,
+} from './BookingWidgets';
 import { formatFareAmount } from '../../utils/bookingDates';
+import Icon from '../Icon';
 
 export default function TripConfirmScreen({
   cabs,
@@ -20,95 +26,104 @@ export default function TripConfirmScreen({
   const disc = fareQuote ? `${Math.round(fareQuote.discountPercent)}% OFF` : selectedCab.defaultDisc;
 
   return (
-    <div className="card results-card" id="confirmScreen">
-      <div className="back-row">
-        <button className="back-btn" id="confirmBackBtn" type="button" onClick={onBack}>
-          Back
-        </button>
-      </div>
+    <div id="confirmScreen" className="flex-1 flex flex-col">
+      <BookingStageHeader
+        step={2}
+        routeLine={routeLine}
+        timeLine={timeLine}
+        onBack={onBack}
+        onEditBooking={onEditBooking}
+      />
 
-      <ResultsHeader routeLine={routeLine} timeLine={timeLine} onEditBooking={onEditBooking} />
-      <BookingProgress step={2} />
-      <CircleCabStrip cabs={cabs} selectedCabKey={selectedCab.key} onSelect={onSwitchCab} />
+      <main className="flex-1 max-w-5xl mx-auto w-full px-4 sm:px-6 pt-6 pb-24 md:py-8 space-y-6">
+        <CircleCabStrip cabs={cabs} selectedCabKey={selectedCab.key} onSelect={onSwitchCab} />
 
-      <div className="confirm-car-card">
-        <div className="confirm-car-img-wrap">
-          <img alt={selectedCab.name} id="confirmImg" src={selectedCab.confirmImg || selectedCab.listImg} />
-          <span className="confirm-rating-badge" id="confirmRating">
-            <span className="rating-star">★</span> <span className="rating-num">{selectedCab.rating}</span>
-          </span>
-        </div>
-
-        <div className="confirm-car-body">
-          <div className="confirm-top-row">
-            <div className="confirm-left-col">
-              <span className="cab-type-badge" id="confirmType">
-                {selectedCab.category}
-              </span>
-              <div className="confirm-car-name" id="confirmName">
-                {selectedCab.name}
+        <div className="rounded-lg bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border p-5 sm:p-6 shadow-sm space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+              <div className="w-full sm:w-36 h-32 rounded-md bg-white border border-light-border p-2.5 flex items-center justify-center shrink-0 overflow-hidden">
+                <img
+                  alt={selectedCab.name}
+                  id="confirmImg"
+                  src={selectedCab.confirmImg || selectedCab.listImg}
+                  className="w-full h-full object-contain"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-2">
+                  <span id="confirmType" className="px-2.5 py-0.5 rounded-full bg-taxi-amber-soft text-on-taxi-amber-soft text-label-sm">
+                    {selectedCab.category}
+                  </span>
+                  <span id="confirmRating" className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-success-soft text-on-success-soft text-label-sm tabular-nums">
+                    ★ <span className="rating-num">{selectedCab.rating}</span>
+                  </span>
+                </div>
+                <h2 id="confirmName" className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+                  {selectedCab.name}
+                </h2>
+                <div className="flex flex-wrap items-center gap-3 text-body-sm text-light-muted dark:text-dark-muted">
+                  <span className="inline-flex items-center gap-1"><Icon name="group" className="text-[16px]" /> {selectedCab.seats}</span>
+                  <span className="inline-flex items-center gap-1"><Icon name="luggage" className="text-[16px]" /> {selectedCab.bags}</span>
+                  <span className="inline-flex items-center gap-1"><Icon name="ac_unit" className="text-[16px]" /> AC</span>
+                  <span className="inline-flex items-center gap-1"><Icon name="local_gas_station" className="text-[16px]" /> {selectedCab.fuel}</span>
+                </div>
               </div>
             </div>
-            <div className="confirm-price-block">
-              <div className="cab-original-price" id="confirmOrig">
-                {formatFareAmount(orig)}
+
+            <div className="text-left sm:text-right border-t sm:border-t-0 pt-4 sm:pt-0 border-light-border dark:border-dark-border shrink-0">
+              <div className="flex sm:justify-end items-center gap-2">
+                <span id="confirmOrig" className="text-body-sm line-through text-light-muted dark:text-dark-muted tabular-nums">
+                  {formatFareAmount(orig)}
+                </span>
+                <span id="confirmDisc" className="px-2 py-0.5 rounded-full bg-success-soft text-on-success-soft text-label-sm tabular-nums">
+                  {disc}
+                </span>
               </div>
-              <div className="cab-price" id="confirmPrice">
+              <div id="confirmPrice" className="font-headline font-bold text-headline-lg text-light-on-surface dark:text-dark-on-surface tabular-nums mt-0.5">
                 {formatFareAmount(price)}
               </div>
-              <span className="cab-discount-tag" id="confirmDisc">
-                {disc}
-              </span>
+              <div className="text-body-sm text-light-muted dark:text-dark-muted">Estimated Total Fare</div>
             </div>
           </div>
 
-          <div className="confirm-spec-grid" id="confirmSpecGrid">
-            <div className="cab-spec-item">
-              <span className="spec-icon-circle">
-                <svg fill="none" height="16" viewBox="0 0 24 24" width="16">
-                  <path d="M12 12a4 4 0 100-8 4 4 0 000 8z" stroke="currentColor" strokeWidth="2" />
-                  <path d="M4 20c0-3.5 3.5-6 8-6s8 2.5 8 6" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
-                </svg>
-              </span>
-              {selectedCab.seats}
-            </div>
-            <div className="cab-spec-item spec-shift-right">
-              <span className="spec-icon-circle">
-                <svg fill="none" height="16" viewBox="0 0 24 24" width="16">
-                  <rect height="13" rx="2" stroke="currentColor" strokeWidth="2" width="12" x="6" y="8" />
-                  <path d="M9 8V6a3 3 0 016 0v2" stroke="currentColor" strokeWidth="2" />
-                </svg>
-              </span>
-              {selectedCab.bags}
-            </div>
-            <div className="cab-spec-item">
-              <span className="spec-icon-circle">
-                <svg fill="none" height="16" viewBox="0 0 24 24" width="16">
-                  <path d="M12 2v20M4.5 6.5l15 11M19.5 6.5l-15 11" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
-                </svg>
-              </span>
-              AC
-            </div>
-            <div className="cab-spec-item spec-shift-right">
-              <span className="spec-icon-circle">
-                <svg fill="none" height="16" viewBox="0 0 24 24" width="16">
-                  <path d="M5 21V8a2 2 0 012-2h6a2 2 0 012 2v13" stroke="currentColor" strokeWidth="2" />
-                  <path d="M3 21h12" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
-                  <path d="M15 9h2l2 2v6a1.5 1.5 0 01-3 0v-2h-2" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
-                </svg>
-              </span>
-              {selectedCab.fuel}
-            </div>
+          <div className="hidden md:flex items-center justify-between gap-4 pt-4 border-t border-light-border dark:border-dark-border">
+            <button
+              type="button"
+              onClick={onBack}
+              className="px-5 h-11 rounded border border-light-border-strong dark:border-dark-border-strong font-semibold text-label-lg hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors"
+            >
+              ← Change Cab
+            </button>
+            <button
+              id="confirmBookBtn"
+              type="button"
+              onClick={onContinue}
+              className="px-7 h-11 rounded bg-taxi-amber hover:bg-taxi-amber-hover text-on-taxi-amber font-bold text-label-lg transition-colors"
+            >
+              Continue →
+            </button>
           </div>
-
-          <button className="confirm-book-btn" id="confirmBookBtn" type="button" onClick={onContinue}>
-            Continue
-          </button>
         </div>
-      </div>
 
-      <InfoCarousel />
-      <DetailsTabs perKmRate={perKmRate} />
+        <InfoCarousel />
+        <DetailsTabs perKmRate={perKmRate} />
+      </main>
+
+      <div className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-light-surface dark:bg-dark-surface border-t border-light-border dark:border-dark-border px-4 py-3 flex items-center justify-between gap-4 shadow-lg">
+        <div>
+          <div className="text-label-sm text-light-muted dark:text-dark-muted">{selectedCab.name}</div>
+          <div className="font-headline font-bold text-headline-sm tabular-nums text-light-on-surface dark:text-dark-on-surface">
+            {formatFareAmount(price)}
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onContinue}
+          className="px-6 min-h-[48px] rounded bg-taxi-amber hover:bg-taxi-amber-hover text-on-taxi-amber font-bold text-label-lg transition-colors shrink-0"
+        >
+          Continue →
+        </button>
+      </div>
     </div>
   );
 }

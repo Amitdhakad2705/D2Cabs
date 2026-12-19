@@ -1,108 +1,166 @@
 import { useEffect, useRef, useState } from 'react';
+import Icon from '../Icon';
 
 const PROGRESS_LABELS = ['Trip Details', 'Select Cab', 'Your Details', 'Payment'];
 
+export function BookingStageHeader({ step, routeLine, timeLine, onBack, onEditBooking }) {
+  return (
+    <div className="bg-navy-brand text-on-navy-brand border-b border-navy-hover">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            {onBack && (
+              <button
+                type="button"
+                onClick={onBack}
+                aria-label="Go back"
+                className="w-10 h-10 rounded bg-navy-hover border border-dark-border-strong flex items-center justify-center hover:bg-taxi-amber hover:text-on-taxi-amber transition-colors shrink-0"
+              >
+                <Icon name="arrow_back" className="text-[19px]" />
+              </button>
+            )}
+            <div className="min-w-0">
+              <div className="font-headline font-semibold text-body-lg truncate">{routeLine}</div>
+              <div className="text-body-sm text-navy-muted tabular-nums truncate">{timeLine}</div>
+            </div>
+          </div>
+          {onEditBooking && (
+            <button
+              type="button"
+              onClick={onEditBooking}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded bg-navy-hover border border-dark-border-strong text-label-md hover:border-taxi-amber transition-colors self-start sm:self-auto shrink-0"
+            >
+              <Icon name="edit" className="text-[16px] text-taxi-amber" />
+              <span>Edit Booking</span>
+            </button>
+          )}
+        </div>
+
+        <div aria-label={`Booking progress: step ${step} of 4`} className="grid grid-cols-4 gap-2 pt-1">
+          {PROGRESS_LABELS.map((label, idx) => {
+            const num = idx + 1;
+            const done = num < step;
+            const active = num === step;
+            return (
+              <div key={label} className="flex items-center gap-2 min-w-0">
+                <span
+                  className={`w-6 h-6 rounded-full text-label-sm font-bold flex items-center justify-center shrink-0 tabular-nums ${
+                    done
+                      ? 'bg-success text-on-success'
+                      : active
+                        ? 'bg-taxi-amber text-on-taxi-amber'
+                        : 'bg-navy-hover text-navy-muted border border-dark-border-strong'
+                  }`}
+                >
+                  {done ? '✓' : num}
+                </span>
+                <span
+                  className={`text-label-sm sm:text-label-md truncate ${
+                    active ? 'text-taxi-amber font-semibold' : done ? 'text-on-navy-brand' : 'text-navy-muted'
+                  }`}
+                >
+                  {label}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function BookingProgress({ step }) {
   return (
-    <div aria-label={`Booking progress: step ${step} of 4`} className="booking-progress" data-step={step}>
-      <div className="booking-progress-track">
-        <div className="booking-progress-fill" />
-        {PROGRESS_LABELS.map((label, i) => {
-          const itemStep = i + 1;
-          const cls = itemStep < step ? 'done' : itemStep === step ? 'active' : '';
-          return (
-            <div key={label} className={`booking-progress-item ${cls}`.trim()}>
-              <span className="booking-progress-dot">{itemStep < step ? '✓' : itemStep}</span>
-              <span>{label}</span>
-            </div>
-          );
-        })}
-      </div>
+    <div aria-label={`Booking progress: step ${step} of 4`} className="grid grid-cols-4 gap-2 py-2">
+      {PROGRESS_LABELS.map((label, idx) => {
+        const num = idx + 1;
+        const done = num < step;
+        const active = num === step;
+        return (
+          <div key={label} className="flex items-center gap-2 min-w-0">
+            <span
+              className={`w-6 h-6 rounded-full text-label-sm font-bold flex items-center justify-center shrink-0 tabular-nums ${
+                done
+                  ? 'bg-success text-on-success'
+                  : active
+                    ? 'bg-taxi-amber text-on-taxi-amber'
+                    : 'bg-light-surface-variant dark:bg-dark-surface-variant text-light-muted dark:text-dark-muted border border-light-border dark:border-dark-border'
+              }`}
+            >
+              {done ? '✓' : num}
+            </span>
+            <span
+              className={`text-label-sm sm:text-label-md truncate ${
+                active
+                  ? 'text-on-taxi-amber-soft dark:text-taxi-amber font-semibold'
+                  : done
+                    ? 'text-light-on-surface dark:text-dark-on-surface'
+                    : 'text-light-muted dark:text-dark-muted'
+              }`}
+            >
+              {label}
+            </span>
+          </div>
+        );
+      })}
     </div>
   );
 }
 
 export function ResultsHeader({ routeLine, timeLine, onEditBooking }) {
   return (
-    <div className="results-header">
-      <div className="route-info">
-        <div className="route-line">{routeLine}</div>
-        <div className="time-line">{timeLine}</div>
+    <div className="rounded-lg bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+      <div className="min-w-0">
+        <div className="font-headline font-semibold text-body-lg truncate">{routeLine}</div>
+        <div className="text-body-sm text-light-muted dark:text-dark-muted tabular-nums truncate">{timeLine}</div>
       </div>
-      <button className="edit-booking-btn" type="button" onClick={onEditBooking}>
-        <svg fill="none" height="14" viewBox="0 0 24 24" width="14">
-          <path d="M12 20H21" stroke="currentColor" strokeLinecap="round" strokeWidth="2.2" />
-          <path
-            d="M16.5 3.5C17.33 2.67 18.67 2.67 19.5 3.5C20.33 4.33 20.33 5.67 19.5 6.5L7 19L3 20L4 16L16.5 3.5Z"
-            stroke="currentColor"
-            strokeLinejoin="round"
-            strokeWidth="2.2"
-          />
-        </svg>
-        Edit Booking
-      </button>
+      {onEditBooking && (
+        <button
+          type="button"
+          onClick={onEditBooking}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded border border-light-border-strong dark:border-dark-border-strong text-label-md hover:border-taxi-amber transition-colors shrink-0 self-start sm:self-auto"
+        >
+          <Icon name="edit" className="text-[16px] text-taxi-amber" />
+          <span>Edit Booking</span>
+        </button>
+      )}
     </div>
   );
 }
 
 export function CircleCabStrip({ cabs, selectedCabKey, onSelect }) {
   return (
-    <div className="circle-row">
-      {cabs.map((cab) => (
-        <div
-          key={cab.key}
-          className={`circle-option${selectedCabKey === cab.key ? ' active' : ''}`}
-          data-cab={cab.key}
-          role="button"
-          tabIndex={0}
-          onClick={() => onSelect(cab.key)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              onSelect(cab.key);
-            }
-          }}
-        >
-          <div className="circle-avatar">
-            <img alt={cab.shortName} src={cab.circleImg} style={{ width: '76%', height: '76%', objectFit: 'contain' }} />
-          </div>
-          <div className="circle-name">{cab.shortName}</div>
-        </div>
-      ))}
+    <div className="flex items-center gap-3 overflow-x-auto no-scrollbar pb-1">
+      {cabs.map((cab) => {
+        const active = selectedCabKey === cab.key;
+        return (
+          <button
+            key={cab.key}
+            type="button"
+            data-cab={cab.key}
+            onClick={() => onSelect(cab.key)}
+            className={`flex items-center gap-2.5 pl-1.5 pr-4 py-1.5 rounded-full border shrink-0 transition-colors ${
+              active
+                ? 'bg-taxi-amber-soft border-taxi-amber text-on-taxi-amber-soft'
+                : 'bg-light-surface dark:bg-dark-surface border-light-border dark:border-dark-border text-light-on-surface dark:text-dark-on-surface hover:border-taxi-amber'
+            }`}
+          >
+            <span className="w-8 h-8 rounded-full bg-white flex items-center justify-center overflow-hidden p-0.5 shrink-0 border border-light-border">
+              <img alt={cab.shortName} src={cab.circleImg} className="w-full h-full object-contain" />
+            </span>
+            <span className="text-label-md whitespace-nowrap font-semibold">{cab.shortName}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }
 
 const INFO_ITEMS = [
-  {
-    text: 'Cab operator will be assigned on booking completion',
-    icon: (
-      <svg fill="none" viewBox="0 0 24 24">
-        <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="2" />
-        <path d="M12 16v-4m0-4h.01" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
-      </svg>
-    ),
-  },
-  {
-    text: 'Free cancellation till 1 hour before departure',
-    icon: (
-      <svg fill="none" viewBox="0 0 24 24">
-        <circle cx="12" cy="8" r="4" stroke="currentColor" strokeWidth="2" />
-        <path d="M4 20c0-3.314 3.582-6 8-6s8 2.686 8 6" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
-      </svg>
-    ),
-  },
-  {
-    text: 'Cab & driver details shared 30 mins before departure',
-    icon: (
-      <svg fill="none" viewBox="0 0 24 24">
-        <path d="M4.5 12l1.3-3.8A2 2 0 017.7 6.8h8.6a2 2 0 011.9 1.4L19.5 12" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
-        <rect height="5.5" rx="2" stroke="currentColor" strokeLinejoin="round" strokeWidth="2" width="18" x="3" y="12" />
-        <circle cx="7.5" cy="17.5" fill="currentColor" r="1.3" />
-        <circle cx="16.5" cy="17.5" fill="currentColor" r="1.3" />
-      </svg>
-    ),
-  },
+  { icon: 'info', text: 'Cab operator will be assigned on booking completion' },
+  { icon: 'verified_user', text: 'Free cancellation till 1 hour before departure' },
+  { icon: 'directions_car', text: 'Cab & driver details shared 30 mins before departure' },
 ];
 
 export function InfoCarousel() {
@@ -116,45 +174,36 @@ export function InfoCarousel() {
     return () => clearInterval(id);
   }, []);
 
-  return (
-    <div className="info-carousel-wrap">
-      <div className="confirm-info-box">
-        <div
-          className="confirm-info-carousel"
-          onTouchStart={(e) => {
-            if (e.touches.length) touchStartXRef.current = e.touches[0].clientX;
-          }}
-          onTouchEnd={(e) => {
-            if (!e.changedTouches.length) return;
-            const diff = touchStartXRef.current - e.changedTouches[0].clientX;
-            if (Math.abs(diff) > 50) {
-              setIndex((i) => (diff > 0 ? (i + 1) % INFO_ITEMS.length : (i - 1 + INFO_ITEMS.length) % INFO_ITEMS.length));
-            }
-          }}
-        >
-          {INFO_ITEMS.map((item, i) => (
-            <div key={item.text} className={`carousel-item${i === index ? ' active animate' : ''}`}>
-              <span className="carousel-icon">{item.icon}</span>
-              <span className="carousel-text">{item.text}</span>
-            </div>
-          ))}
-        </div>
-      </div>
+  const current = INFO_ITEMS[index];
 
-      <div className="carousel-dots">
+  return (
+    <div
+      className="rounded-lg bg-info-soft/50 dark:bg-dark-surface-variant border border-light-border dark:border-dark-border px-4 py-3 flex items-center justify-between gap-3"
+      onTouchStart={(e) => {
+        if (e.touches.length) touchStartXRef.current = e.touches[0].clientX;
+      }}
+      onTouchEnd={(e) => {
+        if (!e.changedTouches.length) return;
+        const diff = touchStartXRef.current - e.changedTouches[0].clientX;
+        if (Math.abs(diff) > 50) {
+          setIndex((i) => (diff > 0 ? (i + 1) % INFO_ITEMS.length : (i - 1 + INFO_ITEMS.length) % INFO_ITEMS.length));
+        }
+      }}
+    >
+      <div className="flex items-center gap-2.5 text-body-sm font-medium text-light-on-surface dark:text-dark-on-surface min-w-0">
+        <Icon name={current.icon} className="text-[18px] text-info dark:text-taxi-amber shrink-0" />
+        <span>{current.text}</span>
+      </div>
+      <div className="flex items-center gap-1.5 shrink-0">
         {INFO_ITEMS.map((_, i) => (
-          <span
+          <button
             key={i}
-            className={`dot${i === index ? ' active' : ''}`}
-            role="button"
-            tabIndex={0}
+            type="button"
+            aria-label={`Highlight ${i + 1}`}
             onClick={() => setIndex(i)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                setIndex(i);
-              }
-            }}
+            className={`h-2 rounded-full transition-all ${
+              i === index ? 'w-5 bg-taxi-amber' : 'w-2 bg-light-border-strong dark:bg-dark-border-strong'
+            }`}
           />
         ))}
       </div>
@@ -173,246 +222,70 @@ export function DetailsTabs({ perKmRate = 14 }) {
   const [activeTab, setActiveTab] = useState('inclusions');
   const rateText = `₹${Number(perKmRate || 14).toFixed(1)}/km`;
 
+  const panels = {
+    inclusions: [
+      { icon: 'speed', tone: 'text-success', title: 'Included Distance & Route Fare', desc: `${rateText} will apply beyond the included kms` },
+      { icon: 'receipt_long', tone: 'text-success', title: 'Toll, tax and other charges', desc: 'Toll, State Tax, Parking charges as per plan' },
+      { icon: 'person', tone: 'text-success', title: 'Driver allowance', desc: 'Driver food and accommodation (stay) charges included' },
+      { icon: 'local_gas_station', tone: 'text-success', title: 'Fuel charges included', desc: 'Fuel cost for your trip is included in the fare' },
+    ],
+    exclusions: [
+      { icon: 'add_road', tone: 'text-warning', title: 'Extra km charges', desc: `${rateText} applies for distance beyond the included kms` },
+      { icon: 'schedule', tone: 'text-warning', title: 'Waiting charges', desc: 'Charges apply beyond 30 mins of free waiting time' },
+      { icon: 'nights_stay', tone: 'text-warning', title: 'Night halt charges', desc: 'Applicable for multi-day trips as per city guidelines' },
+      { icon: 'flag', tone: 'text-warning', title: 'State permit charges', desc: 'Interstate permit fees, if applicable, are extra at actuals' },
+    ],
+    facilities: [
+      { icon: 'ac_unit', tone: 'text-info', title: 'Air Conditioning', desc: 'Fully air-conditioned cab for a comfortable ride' },
+      { icon: 'cleaning_services', tone: 'text-info', title: 'Tissue Box & Hygiene', desc: 'Sanitized cabin with tissues available onboard' },
+      { icon: 'charging_station', tone: 'text-info', title: 'Charging Point', desc: 'Keep your devices charged on the go' },
+      { icon: 'water_drop', tone: 'text-info', title: 'Water Bottle', desc: 'Complimentary drinking water bottle for your trip' },
+    ],
+    tc: [
+      { icon: 'payments', tone: 'text-light-muted dark:text-dark-muted', title: 'Fare & extra usage', desc: `${rateText} applies beyond the included kms` },
+      { icon: 'alt_route', tone: 'text-light-muted dark:text-dark-muted', title: 'Applies to booked route', desc: 'Applies only to your booked route and schedule' },
+      { icon: 'event_available', tone: 'text-light-muted dark:text-dark-muted', title: 'Cancellation policy', desc: 'Free cancellation up to 1 hour before departure' },
+      { icon: 'badge', tone: 'text-light-muted dark:text-dark-muted', title: 'Driver & cab details', desc: 'Shared closer to pickup time, once assigned' },
+    ],
+  };
+
   return (
-    <div className="details-tabs-section">
-      <div className="details-tabs">
-        {DETAILS_TABS.map((tab) => (
-          <button
-            key={tab.key}
-            className={`details-tab${activeTab === tab.key ? ' active' : ''}`}
-            type="button"
-            onClick={() => setActiveTab(tab.key)}
-          >
-            {tab.label}
-          </button>
-        ))}
+    <div className="rounded-lg bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border overflow-hidden shadow-sm">
+      <div className="flex overflow-x-auto no-scrollbar border-b border-light-border dark:border-dark-border">
+        {DETAILS_TABS.map((tab) => {
+          const active = activeTab === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setActiveTab(tab.key)}
+              className={`px-5 py-3.5 text-label-lg whitespace-nowrap border-b-2 transition-colors ${
+                active
+                  ? 'border-taxi-amber text-on-taxi-amber-soft dark:text-taxi-amber font-semibold'
+                  : 'border-transparent text-light-muted dark:text-dark-muted hover:text-light-on-surface dark:hover:text-dark-on-surface'
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
       </div>
 
-      {activeTab === 'inclusions' && (
-        <div className="details-panel active">
-          <div className="details-item">
-            <div className="details-icon">
-              <svg fill="none" viewBox="0 0 24 24">
-                <path d="M12 15a3 3 0 100-6 3 3 0 000 6z" stroke="currentColor" strokeWidth="2" />
-                <path d="M12 3a9 9 0 00-9 9c0 2.6 1.2 4.9 3 6.5M12 3a9 9 0 019 9c0 2.6-1.2 4.9-3 6.5" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
-                <path d="M13.8 10.8L17 8" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
-              </svg>
-            </div>
-            <div className="details-text">
-              <h4>250 Km included</h4>
-              <p>{rateText} will apply beyond the included kms</p>
+      <div className="p-5 sm:p-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {(panels[activeTab] || []).map((item) => (
+          <div key={item.title} className="flex items-start gap-3">
+            <span className={`w-9 h-9 rounded-md bg-light-surface-variant dark:bg-dark-surface-variant flex items-center justify-center shrink-0 ${item.tone}`}>
+              <Icon name={item.icon} className="text-[19px]" />
+            </span>
+            <div>
+              <h4 className="font-semibold text-body-md text-light-on-surface dark:text-dark-on-surface">
+                {item.title}
+              </h4>
+              <p className="text-body-sm text-light-muted dark:text-dark-muted">{item.desc}</p>
             </div>
           </div>
-
-          <div className="details-item">
-            <div className="details-icon">
-              <svg fill="none" viewBox="0 0 24 24">
-                <path d="M6 3h12v17l-2-1.5L14 20l-2-1.5L10 20l-2-1.5L6 20V3z" stroke="currentColor" strokeLinejoin="round" strokeWidth="2" />
-                <path d="M9 8h6M9 12h6" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
-              </svg>
-            </div>
-            <div className="details-text">
-              <h4>Toll, tax and other charges</h4>
-              <p>Toll, State Tax, Parking charges are included</p>
-            </div>
-          </div>
-
-          <div className="details-item">
-            <div className="details-icon">
-              <svg fill="none" viewBox="0 0 24 24">
-                <circle cx="12" cy="8" r="4" stroke="currentColor" strokeWidth="2" />
-                <path d="M4 20c0-3.314 3.582-6 8-6s8 2.686 8 6" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
-              </svg>
-            </div>
-            <div className="details-text">
-              <h4>Driver allowance</h4>
-              <p>Driver food and accommodation (stay) charges are included</p>
-            </div>
-          </div>
-
-          <div className="details-item">
-            <div className="details-icon">
-              <svg fill="none" viewBox="0 0 24 24">
-                <path d="M5 21V8a2 2 0 012-2h6a2 2 0 012 2v13" stroke="currentColor" strokeWidth="2" />
-                <path d="M3 21h12" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
-                <path d="M15 9h2l2 2v6a1.5 1.5 0 01-3 0v-2h-2" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
-              </svg>
-            </div>
-            <div className="details-text">
-              <h4>Fuel charges included</h4>
-              <p>Fuel cost for your trip is included in the fare</p>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {activeTab === 'exclusions' && (
-        <div className="details-panel active">
-          <div className="details-item">
-            <div className="details-icon">
-              <svg fill="none" viewBox="0 0 24 24">
-                <path d="M12 15a3 3 0 100-6 3 3 0 000 6z" stroke="currentColor" strokeWidth="2" />
-                <path d="M12 3a9 9 0 00-9 9c0 2.6 1.2 4.9 3 6.5M12 3a9 9 0 019 9c0 2.6-1.2 4.9-3 6.5" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
-              </svg>
-            </div>
-            <div className="details-text">
-              <h4>Extra km charges</h4>
-              <p>{rateText} applies for distance beyond the included kms</p>
-            </div>
-          </div>
-
-          <div className="details-item">
-            <div className="details-icon">
-              <svg fill="none" viewBox="0 0 24 24">
-                <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" />
-                <path d="M12 7v5l3 3" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
-              </svg>
-            </div>
-            <div className="details-text">
-              <h4>Waiting charges</h4>
-              <p>Charges apply beyond 30 mins of free waiting time</p>
-            </div>
-          </div>
-
-          <div className="details-item">
-            <div className="details-icon">
-              <svg fill="none" viewBox="0 0 24 24">
-                <rect height="13" rx="2" stroke="currentColor" strokeWidth="2" width="16" x="4" y="6" />
-                <path d="M8 3v6M16 3v6M4 11h16" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
-              </svg>
-            </div>
-            <div className="details-text">
-              <h4>Night halt charges</h4>
-              <p>Applicable for multi-day trips as per city guidelines</p>
-            </div>
-          </div>
-
-          <div className="details-item">
-            <div className="details-icon">
-              <svg fill="none" viewBox="0 0 24 24">
-                <path d="M12 2l2.4 4.8L20 8l-4 3.9.9 5.5L12 15l-4.9 2.4.9-5.5L4 8l5.6-1.2z" stroke="currentColor" strokeLinejoin="round" strokeWidth="2" />
-              </svg>
-            </div>
-            <div className="details-text">
-              <h4>State permit charges</h4>
-              <p>Interstate permit fees, if applicable, are not included</p>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {activeTab === 'facilities' && (
-        <div className="details-panel active">
-          <div className="details-item">
-            <div className="details-icon">
-              <svg fill="none" viewBox="0 0 24 24">
-                <path d="M12 2v20M4.5 6.5l15 11M19.5 6.5l-15 11" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
-              </svg>
-            </div>
-            <div className="details-text">
-              <h4>Air Conditioning</h4>
-              <p>Fully air-conditioned cab for a comfortable ride</p>
-            </div>
-          </div>
-
-          <div className="details-item">
-            <div className="details-icon">
-              <svg fill="none" viewBox="0 0 24 24">
-                <rect height="16" rx="2" stroke="currentColor" strokeWidth="2" width="14" x="5" y="4" />
-                <path d="M9 4v2a1 1 0 001 1h4a1 1 0 001-1V4" stroke="currentColor" strokeLinejoin="round" strokeWidth="2" />
-                <path d="M9 12h6M9 16h4" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
-              </svg>
-            </div>
-            <div className="details-text">
-              <h4>Tissue Box</h4>
-              <p>Tissues available onboard for a fresh, clean ride</p>
-            </div>
-          </div>
-
-          <div className="details-item">
-            <div className="details-icon">
-              <svg fill="none" viewBox="0 0 24 24">
-                <rect height="20" rx="2" stroke="currentColor" strokeWidth="2" width="10" x="7" y="2" />
-                <path d="M13 6.5l-2.6 3.5H13l-2.6 3.5" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
-                <path d="M12 18.5h.01" stroke="currentColor" strokeLinecap="round" strokeWidth="2.2" />
-              </svg>
-            </div>
-            <div className="details-text">
-              <h4>Charging Point</h4>
-              <p>Keep your devices charged on the go</p>
-            </div>
-          </div>
-
-          <div className="details-item">
-            <div className="details-icon">
-              <svg fill="none" viewBox="0 0 24 24">
-                <path d="M10 2h4v3.2l1.5 2.3V20a2 2 0 01-2 2h-3a2 2 0 01-2-2V7.5L10 5.2V2z" stroke="currentColor" strokeLinejoin="round" strokeWidth="2" />
-                <path d="M9 13h6" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
-              </svg>
-            </div>
-            <div className="details-text">
-              <h4>Water Bottle</h4>
-              <p>Complimentary drinking water bottle for your trip</p>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {activeTab === 'tc' && (
-        <div className="details-panel active">
-          <div className="details-item">
-            <div className="details-icon">
-              <svg fill="none" viewBox="0 0 24 24">
-                <path d="M12 15a3 3 0 100-6 3 3 0 000 6z" stroke="currentColor" strokeWidth="2" />
-                <path d="M12 3a9 9 0 00-9 9c0 2.6 1.2 4.9 3 6.5M12 3a9 9 0 019 9c0 2.6-1.2 4.9-3 6.5" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
-              </svg>
-            </div>
-            <div className="details-text">
-              <h4>Fare &amp; extra usage</h4>
-              <p>{rateText} applies beyond the included kms</p>
-            </div>
-          </div>
-
-          <div className="details-item">
-            <div className="details-icon">
-              <svg fill="none" viewBox="0 0 24 24">
-                <path d="M6 3h12v17l-2-1.5L14 20l-2-1.5L10 20l-2-1.5L6 20V3z" stroke="currentColor" strokeLinejoin="round" strokeWidth="2" />
-                <path d="M9 8h6M9 12h6" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
-              </svg>
-            </div>
-            <div className="details-text">
-              <h4>Applies to booked route</h4>
-              <p>Applies only to your booked route</p>
-            </div>
-          </div>
-
-          <div className="details-item">
-            <div className="details-icon">
-              <svg fill="none" viewBox="0 0 24 24">
-                <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" />
-                <path d="M12 7v5l3 3" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
-              </svg>
-            </div>
-            <div className="details-text">
-              <h4>Cancellation policy</h4>
-              <p>Free cancellation up to 1 hour before departure</p>
-            </div>
-          </div>
-
-          <div className="details-item">
-            <div className="details-icon">
-              <svg fill="none" viewBox="0 0 24 24">
-                <circle cx="12" cy="8" r="4" stroke="currentColor" strokeWidth="2" />
-                <path d="M4 20c0-3.314 3.582-6 8-6s8 2.686 8 6" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
-              </svg>
-            </div>
-            <div className="details-text">
-              <h4>Driver &amp; cab details</h4>
-              <p>Shared closer to pickup time, once assigned</p>
-            </div>
-          </div>
-        </div>
-      )}
+        ))}
+      </div>
     </div>
   );
 }

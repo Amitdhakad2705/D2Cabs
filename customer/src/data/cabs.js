@@ -32,6 +32,38 @@ export const FALLBACK_LOCATIONS = [
   { label: 'Ujjain (via Indore)', lat: 23.1782, lon: 75.783 },
   { label: 'Dewas (via Indore)', lat: 22.972, lon: 76.0482 },
   { label: 'Bhopal, Madhya Pradesh', lat: 23.2599, lon: 77.4126 },
+  { label: 'Omkareshwar, Madhya Pradesh', lat: 22.2455, lon: 76.1511 },
+];
+
+export const POPULAR_ROUTES = [
+  {
+    id: 'indore-ujjain',
+    label: 'Indore → Ujjain',
+    serviceTab: 'outstation',
+    from: { label: 'Indore Railway Station', lat: 22.7169, lon: 75.8681 },
+    to: { label: 'Ujjain (via Indore)', lat: 23.1782, lon: 75.783 },
+  },
+  {
+    id: 'indore-bhopal',
+    label: 'Indore → Bhopal',
+    serviceTab: 'outstation',
+    from: { label: 'Indore Railway Station', lat: 22.7169, lon: 75.8681 },
+    to: { label: 'Bhopal, Madhya Pradesh', lat: 23.2599, lon: 77.4126 },
+  },
+  {
+    id: 'indore-airport',
+    label: 'Indore → Airport',
+    serviceTab: 'airport',
+    from: { label: 'Vijay Nagar, Indore', lat: 22.6945, lon: 75.8545 },
+    to: { label: 'Indore Airport (Devi Ahilyabai Holkar)', lat: 22.7218, lon: 75.8011 },
+  },
+  {
+    id: 'indore-omkareshwar',
+    label: 'Indore → Omkareshwar',
+    serviceTab: 'outstation',
+    from: { label: 'Indore Railway Station', lat: 22.7169, lon: 75.8681 },
+    to: { label: 'Omkareshwar, Madhya Pradesh', lat: 22.2455, lon: 76.1511 },
+  },
 ];
 
 const DZIRE_CLASS_PRICING = {
@@ -48,6 +80,7 @@ export const CAB_CATALOG = [
     homeName: 'WagonR',
     category: 'Hatchback',
     homeVariant: 'Hatchback',
+    bestFor: 'City & Budget',
     rating: '4.6',
     homeRating: '4.8',
     transmission: 'Manual',
@@ -75,6 +108,7 @@ export const CAB_CATALOG = [
     homeName: 'Dzire',
     category: 'Sedan',
     homeVariant: 'Sedan',
+    bestFor: 'Most Booked Sedan',
     rating: '4.7',
     homeRating: '4.9',
     transmission: 'Manual',
@@ -98,6 +132,7 @@ export const CAB_CATALOG = [
     homeName: 'Amaze',
     category: 'Sedan',
     homeVariant: 'Sedan',
+    bestFor: 'Smooth Highway',
     rating: '4.8',
     homeRating: '4.9',
     transmission: 'Manual',
@@ -121,6 +156,7 @@ export const CAB_CATALOG = [
     homeName: 'Aura',
     category: 'Sedan',
     homeVariant: 'Sedan',
+    bestFor: 'Comfort Sedan',
     rating: '4.6',
     homeRating: '4.9',
     transmission: 'Manual',
@@ -144,6 +180,7 @@ export const CAB_CATALOG = [
     homeName: 'Ertiga',
     category: 'MPV',
     homeVariant: 'SUV',
+    bestFor: 'Family Trips',
     rating: '4.7',
     homeRating: '4.9',
     transmission: 'Manual',
@@ -171,6 +208,7 @@ export const CAB_CATALOG = [
     homeName: 'Innova',
     category: 'SUV',
     homeVariant: 'SUV',
+    bestFor: 'Premium & Group',
     rating: '4.9',
     homeRating: '4.9',
     transmission: 'Automatic',

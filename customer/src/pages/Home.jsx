@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
-import { ADDON_PRICES, CAB_CATALOG, resolveLocationText } from '../data/cabs';
+import { ADDON_PRICES, CAB_CATALOG, POPULAR_ROUTES, resolveLocationText } from '../data/cabs';
 import {
   daysBetweenISO,
   formatDateDisplay,
@@ -11,8 +11,8 @@ import {
   getDefaultStartDate,
   localDateISO,
 } from '../utils/bookingDates';
-import '../styles/home.css';
 import SiteLayout from '../components/SiteLayout';
+import Icon from '../components/Icon';
 import LocationInput from '../components/booking/LocationInput';
 import DateTimeWheelModal from '../components/booking/DateTimeWheelModal';
 import CabResultsScreen from '../components/booking/CabResultsScreen';
@@ -45,20 +45,17 @@ export default function Home() {
   const quoteSeqRef = useRef(0);
   const payRestoredRef = useRef('');
 
-  // Screen & modal state
   const [screen, setScreen] = useState('home'); // home | results | confirm | payment | pending | checkout | confirmation
-  const [wheelModal, setWheelModal] = useState(null); // null | 'start' | 'endDate' | 'endTime'
+  const [wheelModal, setWheelModal] = useState(null); // null | 'startDate' | 'startTime' | 'endDate' | 'endTime'
   const [toastMsg, setToastMsg] = useState('');
   const toastTimerRef = useRef(null);
 
-  // Live cab pricing from GET /api/cabs
   const [cabPricingByKey, setCabPricingByKey] = useState(() =>
     Object.fromEntries(CAB_CATALOG.map((c) => [c.key, c.defaultPricing]))
   );
 
-  // Search form state
-  const [serviceTab, setServiceTab] = useState('outstation'); // outstation | local | airport
-  const [tripMode, setTripMode] = useState('oneway'); // oneway | round
+  const [serviceTab, setServiceTab] = useState('outstation');
+  const [tripMode, setTripMode] = useState('oneway');
   const [fromLoc, setFromLoc] = useState({ label: '', lat: null, lon: null });
   const [toLoc, setToLoc] = useState({ label: '', lat: null, lon: null });
   const [startDate, setStartDate] = useState(() => getDefaultStartDate());
@@ -69,9 +66,10 @@ export default function Home() {
   });
   const [locError, setLocError] = useState('');
   const [dateError, setDateError] = useState('');
+  const [quoteError, setQuoteError] = useState('');
   const [findingCabs, setFindingCabs] = useState(false);
+  const [preferredCab, setPreferredCab] = useState(null);
 
-  // Quote & Booking state
   const [quoteData, setQuoteData] = useState(null);
   const [selectedCabKey, setSelectedCabKey] = useState('wagonr');
   const [addons, setAddons] = useState([]);
@@ -120,7 +118,6 @@ export default function Home() {
     toastTimerRef.current = setTimeout(() => setToastMsg(''), 2600);
   }, []);
 
-  // Load live cab pricing
   useEffect(() => {
     api
       .get('/cabs')
@@ -137,7 +134,6 @@ export default function Home() {
       .catch(() => {});
   }, []);
 
-  // Pre-fill customer details when user logs in
   useEffect(() => {
     if (!user) return;
     setCustomer((prev) => ({
@@ -148,7 +144,6 @@ export default function Home() {
     }));
   }, [user]);
 
-  // Apply pending pickup/drop from Dashboard "Book a Ride"
   useEffect(() => {
     try {
       const raw = localStorage.getItem('d2cabsPendingLocations');
@@ -174,9 +169,8 @@ export default function Home() {
     }
   }, []);
 
-  // Scroll to #bookingForm if linked from Services page
   useEffect(() => {
-    if (location.hash === '#bookingForm') {
+    if (location.hash === '#bookingForm' || location.hash === '#homeScreen') {
       setTimeout(() => {
         homeCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         fromInputRef.current?.focus({ preventScroll: true });
@@ -184,7 +178,6 @@ export default function Home() {
     }
   }, [location.hash]);
 
-  // Support /?pay=<bookingId> flow from Dashboard
   const payBookingParam = searchParams.get('pay');
   useEffect(() => {
     if (!payBookingParam || !authReady) return;
@@ -249,12 +242,6 @@ export default function Home() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [screen]);
-
-  useEffect(() => {
-    if ((location.hash === '#bookingForm' || location.hash === '#homeScreen') && homeCardRef.current) {
-      homeCardRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  }, [location.hash]);
 
   const fareByCab = useMemo(() => {
     const map = {};
@@ -339,6 +326,7 @@ export default function Home() {
       return;
     }
 
+    setQuoteError('');
     setFindingCabs(true);
     const seq = ++quoteSeqRef.current;
 
@@ -414,7 +402,9 @@ export default function Home() {
       const travelTimeText = `${Math.floor(totalMinutes / 60)}h ${totalMinutes % 60}m`;
 
       setQuoteData(q);
-      const firstOffered = q.quotes?.[0]?.cabKey || 'wagonr';
+      const preferredOffered =
+        preferredCab && q.quotes?.some((item) => item.cabKey === preferredCab.key) ? preferredCab.key : null;
+      const firstOffered = preferredOffered || q.quotes?.[0]?.cabKey || 'wagonr';
       setSelectedCabKey(firstOffered);
       setBookingInfo((prev) => ({
         ...prev,
@@ -437,7 +427,9 @@ export default function Home() {
       }));
       setScreen('results');
     } catch (err) {
-      showToast(err.message || 'Could not calculate prices. Please try again.');
+      const msg = err.message || 'Could not calculate prices. Please try again.';
+      setQuoteError(msg);
+      showToast(msg);
     } finally {
       if (seq === quoteSeqRef.current) setFindingCabs(false);
     }
@@ -552,83 +544,128 @@ export default function Home() {
     }
   }
 
-  function handleScrollToBooking(tabKey, hint) {
+  function handleApplyPopularRoute(route, scrollUp = false) {
+    setLocError('');
+    setQuoteError('');
+    setFromLoc({ ...route.from });
+    setToLoc({ ...route.to });
+    if (route.serviceTab) handleSelectServiceTab(route.serviceTab);
+    if (scrollUp) {
+      homeCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  function handleScrollToBooking(tabKey, hint, cab) {
     if (tabKey) handleSelectServiceTab(tabKey);
+    if (cab && cab.key) {
+      setPreferredCab({ key: cab.key, name: cab.name || cab.homeName });
+      setSelectedCabKey(cab.key);
+    }
     homeCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     setTimeout(() => fromInputRef.current?.focus({ preventScroll: true }), 350);
     if (hint) showToast(hint);
   }
 
   return (
-    <SiteLayout isNonHome={screen !== 'home'} title="D2Cabs — Drive to Comfort">
+    <SiteLayout isNonHome={false} title="D2Cabs — Drive to Comfort">
       {screen === 'home' && (
         <>
-          <section aria-label="Book your ride" className="d2-booking-stage">
-            <div className="integrated-hero">
-              <div className="hero-inner">
-                <div className="eyebrow">PREMIUM INDORE CAB SERVICE</div>
-                <h2>Your journey.<br /><span>Our responsibility.</span></h2>
-                <a
-                  aria-label="Book a ride"
-                  className="hero-book-btn"
-                  href="#homeScreen"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    handleScrollToBooking(null, '');
-                  }}
-                >
-                  Book a ride
-                </a>
-              </div>
-            </div>
-
-            <div ref={homeCardRef} className="card" id="homeScreen">
-              <div className="card-title">Book Your Ride</div>
-
-              <div className="tabs">
-                {[
-                  { key: 'outstation', label: 'Outstation' },
-                  { key: 'local', label: 'Local' },
-                  { key: 'airport', label: 'Airport' },
-                ].map((t) => (
-                  <button
-                    key={t.key}
-                    className={`tab${serviceTab === t.key ? ' active' : ''}`}
-                    type="button"
-                    onClick={() => handleSelectServiceTab(t.key)}
-                  >
-                    {t.label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="subheading" id="subheading">
-                {SUBHEADINGS[serviceTab]}
-              </div>
-
-              <div className="body-content">
-                {serviceTab === 'outstation' && (
-                  <div className="trip-toggle" id="tripToggle">
-                    <button
-                      className={tripMode === 'oneway' ? 'active' : ''}
-                      type="button"
-                      onClick={() => handleSelectTripMode('oneway')}
+          <section aria-label="Book your ride" className="relative bg-navy-brand text-on-navy-brand overflow-hidden">
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(245,158,11,0.16),transparent_55%)] pointer-events-none" />
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 lg:py-16 relative z-10 flex flex-col lg:flex-row items-center gap-10 lg:gap-12">
+              <div className="w-full lg:w-[45%] space-y-6">
+                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-navy-hover border border-dark-border-strong text-taxi-amber text-label-sm tracking-wider uppercase">
+                  <Icon name="verified" className="text-[15px]" />
+                  <span>PREMIUM INDORE CAB SERVICE</span>
+                </div>
+                <h1 className="font-headline font-bold text-[34px] sm:text-[44px] leading-[1.12] tracking-tight">
+                  Your journey.
+                  <span className="text-taxi-amber block mt-1">Our responsibility.</span>
+                </h1>
+                <p className="text-body-lg text-navy-muted max-w-lg">
+                  Clean AC cabs, verified chauffeurs, and transparent INR fares for Outstation, Local &amp; Airport trips across Indore &amp; MP.
+                </p>
+                <div className="flex flex-wrap gap-3 pt-1">
+                  {['Verified Drivers', 'No Hidden Charges', '24×7 Support'].map((badge) => (
+                    <div
+                      key={badge}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-navy-hover/80 border border-dark-border-strong text-body-sm font-medium text-on-navy-brand"
                     >
-                      <span className="label">One Way</span>
-                    </button>
-                    <button
-                      className={tripMode === 'round' ? 'active' : ''}
-                      type="button"
-                      onClick={() => handleSelectTripMode('round')}
-                    >
-                      <span className="label">Round Trip</span>
-                    </button>
+                      <Icon name="check_circle" className="text-[16px] text-taxi-amber" />
+                      <span>{badge}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div ref={homeCardRef} id="homeScreen" className="w-full lg:w-[55%] max-w-[560px]">
+                <div id="bookingForm" className="rounded-lg bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border border-light-border dark:border-dark-border shadow-xl p-5 sm:p-6 space-y-4">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div>
+                      <h2 className="font-headline text-headline-sm">Book Your Ride</h2>
+                      <p className="text-body-sm text-light-muted dark:text-dark-muted">{SUBHEADINGS[serviceTab]}</p>
+                    </div>
+                    {preferredCab && (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-taxi-amber-soft text-on-taxi-amber-soft text-label-sm">
+                        <Icon name="directions_car" className="text-[14px]" />
+                        <span>Preferred: {preferredCab.name}</span>
+                        <button
+                          aria-label="Clear preferred cab"
+                          type="button"
+                          onClick={() => setPreferredCab(null)}
+                          className="ml-0.5 hover:opacity-75"
+                        >
+                          <Icon name="close" className="text-[14px]" />
+                        </button>
+                      </span>
+                    )}
                   </div>
-                )}
 
-                <div className="d2-form-grid">
-                  <div className="d2-form-col-loc">
-                    <div className="field-group">
+                  <div className="grid grid-cols-3 gap-1.5 p-1 rounded-md bg-light-surface-variant dark:bg-dark-surface-variant">
+                    {[
+                      { key: 'outstation', label: 'Outstation' },
+                      { key: 'local', label: 'Local' },
+                      { key: 'airport', label: 'Airport' },
+                    ].map((t) => (
+                      <button
+                        key={t.key}
+                        type="button"
+                        onClick={() => handleSelectServiceTab(t.key)}
+                        className={`py-2 rounded text-label-lg transition-colors ${
+                          serviceTab === t.key
+                            ? 'bg-navy-brand text-on-navy-brand dark:bg-taxi-amber dark:text-on-taxi-amber shadow-sm'
+                            : 'text-light-muted dark:text-dark-muted hover:text-light-on-surface dark:hover:text-dark-on-surface'
+                        }`}
+                      >
+                        {t.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {serviceTab === 'outstation' && (
+                    <div id="tripToggle" className="flex items-center gap-2">
+                      {[
+                        { key: 'oneway', label: 'One Way' },
+                        { key: 'round', label: 'Round Trip' },
+                      ].map((m) => (
+                        <button
+                          key={m.key}
+                          type="button"
+                          onClick={() => handleSelectTripMode(m.key)}
+                          className={`px-3.5 py-1.5 rounded-full text-label-md border transition-colors ${
+                            tripMode === m.key
+                              ? 'bg-taxi-amber-soft border-taxi-amber text-on-taxi-amber-soft'
+                              : 'border-light-border dark:border-dark-border text-light-muted dark:text-dark-muted hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant'
+                          }`}
+                        >
+                          {m.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="space-y-3">
+                    <div className="relative space-y-2">
                       <LocationInput
                         id="fromInput"
                         inputRef={fromInputRef}
@@ -637,14 +674,30 @@ export default function Home() {
                         value={fromLoc.label}
                         onChangeText={(txt) => {
                           setLocError('');
+                          setQuoteError('');
                           setFromLoc({ label: txt, lat: null, lon: null });
                         }}
                         onSelectLocation={(label, lat, lon) => {
                           setLocError('');
+                          setQuoteError('');
                           setFromLoc({ label, lat, lon });
                         }}
                         onToast={showToast}
                       />
+
+                      <div className="flex justify-end -my-1 relative z-10 pr-3">
+                        <button
+                          id="swapBtn"
+                          type="button"
+                          title="Swap locations"
+                          aria-label="Swap pickup and drop locations"
+                          onClick={handleSwapLocations}
+                          className="w-9 h-9 rounded-full bg-light-surface dark:bg-dark-surface border border-light-border-strong dark:border-dark-border-strong shadow-sm flex items-center justify-center hover:bg-taxi-amber-soft hover:text-on-taxi-amber-soft transition-colors"
+                        >
+                          <Icon name="swap_vert" className="text-[19px]" />
+                        </button>
+                      </div>
+
                       <LocationInput
                         id="toInput"
                         label="To"
@@ -652,96 +705,157 @@ export default function Home() {
                         value={toLoc.label}
                         onChangeText={(txt) => {
                           setLocError('');
+                          setQuoteError('');
                           setToLoc({ label: txt, lat: null, lon: null });
                         }}
                         onSelectLocation={(label, lat, lon) => {
                           setLocError('');
+                          setQuoteError('');
                           setToLoc({ label, lat, lon });
                         }}
                         onToast={showToast}
                       />
-                      <div className="swap-btn" id="swapBtn" title="Swap locations" onClick={handleSwapLocations}>
-                        ⇅
-                      </div>
                     </div>
 
-                    {locError && <div className="error show" id="locError">{locError}</div>}
-                  </div>
-
-                  <div className="d2-form-col-dates">
-                    <div className="date-fields-row" id="dateFieldsRow">
-                      <div className="field datetime-field" id="dateBox" onClick={() => setWheelModal('startDate')}>
-                        <svg className="dt-icon" fill="none" height="22" viewBox="0 0 24 24" width="22">
-                          <rect height="17" rx="3" stroke="currentColor" strokeWidth="1.9" width="18" x="3" y="4.5" />
-                          <path d="M8 2.5V6.5M16 2.5V6.5M3 10H21" stroke="currentColor" strokeLinecap="round" strokeWidth="1.9" />
-                        </svg>
-                        <div className="dt-content">
-                          <label>Date</label>
-                          <div className="dt-value" id="dtDateDisplay">{formatDateDisplay(startDate)}</div>
-                        </div>
-                      </div>
-
-                      <div className="field datetime-field" id="timeBox" onClick={() => setWheelModal('startTime')}>
-                        <svg className="dt-icon" fill="none" height="22" viewBox="0 0 24 24" width="22">
-                          <circle cx="12" cy="12" r="9.2" stroke="currentColor" strokeWidth="1.9" />
-                          <path d="M12 7V12L15.2 14.2" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.9" />
-                        </svg>
-                        <div className="dt-content">
-                          <label>Time</label>
-                          <div className="dt-value" id="dtTimeDisplay">{formatTimeDisplay(startDate)}</div>
-                        </div>
-                      </div>
+                    <div aria-label="Popular routes" className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+                      <span className="text-label-sm text-light-muted dark:text-dark-muted shrink-0">Popular:</span>
+                      {POPULAR_ROUTES.map((route) => {
+                        const isPicked = fromLoc.label === route.from.label && toLoc.label === route.to.label;
+                        return (
+                          <button
+                            key={route.id}
+                            type="button"
+                            onClick={() => handleApplyPopularRoute(route)}
+                            className={`px-2.5 py-1 rounded-full text-label-sm whitespace-nowrap transition-colors ${
+                              isPicked
+                                ? 'bg-navy-brand text-on-navy-brand dark:bg-taxi-amber dark:text-on-taxi-amber'
+                                : 'bg-light-surface-variant dark:bg-dark-surface-variant hover:bg-taxi-amber-soft hover:text-on-taxi-amber-soft'
+                            }`}
+                          >
+                            {route.label}
+                          </button>
+                        );
+                      })}
                     </div>
 
-                    {isRound && (
-                      <div className="date-fields-row" id="tripEndRow">
-                        <div className="field datetime-field" id="tripEndField" onClick={() => setWheelModal('endDate')}>
-                          <svg className="dt-icon" fill="none" height="22" viewBox="0 0 24 24" width="22">
-                            <rect height="17" rx="3" stroke="currentColor" strokeWidth="1.9" width="18" x="3" y="4.5" />
-                            <path d="M8 2.5V6.5M16 2.5V6.5M3 10H21" stroke="currentColor" strokeLinecap="round" strokeWidth="1.9" />
-                          </svg>
-                          <div className="dt-content">
-                            <label>Trip End</label>
-                            <div className="dt-value" id="endDateDisplay">{formatDateDisplay(endDate)}</div>
-                          </div>
-                        </div>
-
-                        <div className="field datetime-field" id="tripEndTimeField" onClick={() => setWheelModal('endTime')}>
-                          <svg className="dt-icon" fill="none" height="22" viewBox="0 0 24 24" width="22">
-                            <circle cx="12" cy="12" r="9.2" stroke="currentColor" strokeWidth="1.9" />
-                            <path d="M12 7V12L15.2 14.2" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.9" />
-                          </svg>
-                          <div className="dt-content">
-                            <label>Return Time</label>
-                            <div className="dt-value" id="endTimeDisplay">{formatTimeDisplay(endDate)}</div>
-                          </div>
-                        </div>
+                    {locError && (
+                      <div id="locError" className="p-3 rounded bg-error-soft text-on-error-soft text-body-sm font-medium">
+                        {locError}
                       </div>
                     )}
 
-                    {dateError && <div className="error show" id="dateError">{dateError}</div>}
+                    <div className="grid grid-cols-2 gap-3">
+                      <button
+                        id="dateBox"
+                        type="button"
+                        onClick={() => setWheelModal('startDate')}
+                        className="text-left p-2.5 rounded border border-light-border-strong dark:border-dark-border-strong bg-light-background dark:bg-dark-surface-variant hover:border-taxi-amber transition-colors"
+                      >
+                        <div className="text-label-sm text-light-muted dark:text-dark-muted flex items-center gap-1">
+                          <Icon name="calendar_today" className="text-[14px]" />
+                          <span>Date</span>
+                        </div>
+                        <div id="dtDateDisplay" className="font-semibold text-body-md tabular-nums mt-0.5">
+                          {formatDateDisplay(startDate)}
+                        </div>
+                      </button>
+
+                      <button
+                        id="timeBox"
+                        type="button"
+                        onClick={() => setWheelModal('startTime')}
+                        className="text-left p-2.5 rounded border border-light-border-strong dark:border-dark-border-strong bg-light-background dark:bg-dark-surface-variant hover:border-taxi-amber transition-colors"
+                      >
+                        <div className="text-label-sm text-light-muted dark:text-dark-muted flex items-center gap-1">
+                          <Icon name="schedule" className="text-[14px]" />
+                          <span>Time</span>
+                        </div>
+                        <div id="dtTimeDisplay" className="font-semibold text-body-md tabular-nums mt-0.5">
+                          {formatTimeDisplay(startDate)}
+                        </div>
+                      </button>
+                    </div>
+
+                    {isRound && (
+                      <div className="grid grid-cols-2 gap-3">
+                        <button
+                          id="tripEndField"
+                          type="button"
+                          onClick={() => setWheelModal('endDate')}
+                          className="text-left p-2.5 rounded border border-light-border-strong dark:border-dark-border-strong bg-light-background dark:bg-dark-surface-variant hover:border-taxi-amber transition-colors"
+                        >
+                          <div className="text-label-sm text-light-muted dark:text-dark-muted flex items-center gap-1">
+                            <Icon name="event_repeat" className="text-[14px]" />
+                            <span>Return Date</span>
+                          </div>
+                          <div id="endDateDisplay" className="font-semibold text-body-md tabular-nums mt-0.5">
+                            {formatDateDisplay(endDate)}
+                          </div>
+                        </button>
+
+                        <button
+                          id="tripEndTimeField"
+                          type="button"
+                          onClick={() => setWheelModal('endTime')}
+                          className="text-left p-2.5 rounded border border-light-border-strong dark:border-dark-border-strong bg-light-background dark:bg-dark-surface-variant hover:border-taxi-amber transition-colors"
+                        >
+                          <div className="text-label-sm text-light-muted dark:text-dark-muted flex items-center gap-1">
+                            <Icon name="schedule" className="text-[14px]" />
+                            <span>Return Time</span>
+                          </div>
+                          <div id="endTimeDisplay" className="font-semibold text-body-md tabular-nums mt-0.5">
+                            {formatTimeDisplay(endDate)}
+                          </div>
+                        </button>
+                      </div>
+                    )}
+
+                    {dateError && (
+                      <div id="dateError" className="p-3 rounded bg-error-soft text-on-error-soft text-body-sm font-medium">
+                        {dateError}
+                      </div>
+                    )}
+
+                    {quoteError && (
+                      <div role="alert" className="p-3 rounded bg-error-soft text-on-error-soft text-body-sm flex items-center justify-between gap-2">
+                        <span>{quoteError}</span>
+                        <button
+                          disabled={findingCabs}
+                          type="button"
+                          onClick={handleExploreCabs}
+                          className="font-semibold underline shrink-0"
+                        >
+                          Retry
+                        </button>
+                      </div>
+                    )}
+
+                    <button
+                      id="exploreBtn"
+                      disabled={findingCabs}
+                      type="button"
+                      onClick={handleExploreCabs}
+                      className="w-full h-12 rounded bg-taxi-amber hover:bg-taxi-amber-hover text-on-taxi-amber font-bold text-body-lg flex items-center justify-center gap-2 transition-colors shadow-sm disabled:opacity-60"
+                    >
+                      <span>{findingCabs ? 'Finding cabs…' : 'Explore Cabs'}</span>
+                      <Icon name={findingCabs ? 'progress_activity' : 'arrow_forward'} className={`text-[20px] ${findingCabs ? 'animate-spin' : ''}`} />
+                    </button>
                   </div>
                 </div>
-
-                <button
-                  className="explore-btn"
-                  disabled={findingCabs}
-                  id="exploreBtn"
-                  type="button"
-                  onClick={handleExploreCabs}
-                >
-                  <span>{findingCabs ? 'Finding cabs…' : 'Explore Cabs'}</span>
-                  <span aria-hidden="true" className="cta-arrow">→</span>
-                </button>
               </div>
             </div>
           </section>
 
           <HomeSections
-            onChooseCab={(cabName) =>
-              handleScrollToBooking(null, cabName ? `Enter pickup & drop to check ${cabName} fare` : '')
+            onChooseCab={(cab) =>
+              handleScrollToBooking(
+                null,
+                cab?.homeName ? `${cab.homeName} selected — enter pickup & drop to check fare` : '',
+                cab
+              )
             }
             onChooseService={(svc) => handleScrollToBooking(svc, '')}
+            onSelectRoute={(route) => handleApplyPopularRoute(route, true)}
           />
         </>
       )}
@@ -848,9 +962,15 @@ export default function Home() {
         }}
       />
 
-      <div className={`toast${toastMsg ? ' show' : ''}`} id="toast">
-        {toastMsg}
-      </div>
+      {toastMsg && (
+        <div
+          id="toast"
+          role="status"
+          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-navy-brand text-on-navy-brand border border-dark-border-strong shadow-xl text-body-sm font-medium max-w-[90vw] text-center"
+        >
+          {toastMsg}
+        </div>
+      )}
     </SiteLayout>
   );
 }

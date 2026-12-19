@@ -1,53 +1,14 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../services/api';
 import { formatFareAmount, localDateISO } from '../../utils/bookingDates';
-import { BookingProgress } from './BookingWidgets';
+import { BookingStageHeader } from './BookingWidgets';
+import Icon from '../Icon';
 
 const METHODS = [
-  {
-    key: 'upi',
-    name: 'UPI',
-    desc: 'Google Pay, PhonePe, Paytm and UPI apps',
-    icon: (
-      <svg fill="none" height="22" viewBox="0 0 24 24" width="22">
-        <path d="M7 4l5 8-5 8M13 4l5 8-5 8" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
-      </svg>
-    ),
-  },
-  {
-    key: 'card',
-    name: 'Debit / Credit Card',
-    desc: 'Visa, Mastercard and RuPay cards',
-    icon: (
-      <svg fill="none" height="22" viewBox="0 0 24 24" width="22">
-        <rect height="14" rx="2.5" stroke="currentColor" strokeWidth="1.8" width="19" x="2.5" y="5" />
-        <path d="M3 9h18" stroke="currentColor" strokeWidth="1.8" />
-        <path d="M6 15h4" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8" />
-      </svg>
-    ),
-  },
-  {
-    key: 'netbanking',
-    name: 'Net Banking',
-    desc: 'Pay securely through your bank',
-    icon: (
-      <svg fill="none" height="22" viewBox="0 0 24 24" width="22">
-        <path d="M3 9l9-5 9 5M5 10v7M10 10v7M14 10v7M19 10v7M3 20h18" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" />
-      </svg>
-    ),
-  },
-  {
-    key: 'wallet',
-    name: 'Wallets',
-    desc: 'Use an enabled mobile wallet',
-    icon: (
-      <svg fill="none" height="22" viewBox="0 0 24 24" width="22">
-        <path d="M4 7.5A2.5 2.5 0 016.5 5H19a1 1 0 011 1v12a1 1 0 01-1 1H6.5A2.5 2.5 0 014 16.5v-9z" stroke="currentColor" strokeWidth="1.8" />
-        <path d="M15 10h6v5h-6a2.5 2.5 0 010-5z" stroke="currentColor" strokeWidth="1.8" />
-        <circle cx="16" cy="12.5" fill="currentColor" r=".8" />
-      </svg>
-    ),
-  },
+  { key: 'upi', name: 'UPI', desc: 'Google Pay, PhonePe, Paytm and UPI apps', icon: 'qr_code_2' },
+  { key: 'card', name: 'Debit / Credit Card', desc: 'Visa, Mastercard and RuPay cards', icon: 'credit_card' },
+  { key: 'netbanking', name: 'Net Banking', desc: 'Pay securely through your bank', icon: 'account_balance' },
+  { key: 'wallet', name: 'Wallets', desc: 'Use an enabled mobile wallet', icon: 'account_balance_wallet' },
 ];
 
 const METHOD_LABELS = { upi: 'UPI', card: 'CARD', netbanking: 'NET BANKING', wallet: 'WALLET' };
@@ -197,7 +158,7 @@ export default function CheckoutScreen({ bookingInfo, onBack, onConfirmed }) {
             preferences: { show_default_blocks: true },
           },
         },
-        theme: { color: '#123A5C' },
+        theme: { color: '#0F172A' },
         modal: {
           ondismiss: () => {
             setBusy(false);
@@ -227,182 +188,213 @@ export default function CheckoutScreen({ bookingInfo, onBack, onConfirmed }) {
       ? `PAY ${payAmountText} VIA ${METHOD_LABELS[selectedMethod] || 'RAZORPAY'}`
       : 'SELECT PAYMENT METHOD';
 
+  const routeLine = `${bookingInfo.from || 'Pickup'} → ${bookingInfo.to || 'Drop'}`;
+  const timeLine = `${bookingInfo.tripType || 'ONE WAY'} · ${bookingInfo.dateISO || '—'}, ${bookingInfo.timeStr || '—'}`;
+
   return (
-    <>
-      <div className="card results-card" id="checkoutScreen">
-        <div className="back-row">
-          <button className="back-btn" id="checkoutBackBtn" type="button" onClick={onBack}>
-            Back
-          </button>
-        </div>
+    <div id="checkoutScreen" className="flex-1 flex flex-col">
+      <BookingStageHeader step={4} routeLine={routeLine} timeLine={timeLine} onBack={onBack} />
 
-        <div className="checkout-content">
-          <div className="checkout-hero">
-            <div className="checkout-shield">
-              <svg fill="none" height="30" viewBox="0 0 24 24" width="30">
-                <path d="M12 3l7 3v5c0 4.6-2.9 8.2-7 10-4.1-1.8-7-5.4-7-10V6l7-3z" stroke="currentColor" strokeLinejoin="round" strokeWidth="1.8" />
-                <path d="M9 12l2 2 4-4" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8" />
-              </svg>
-            </div>
-            <h2 className="checkout-title">Complete Your Booking</h2>
-            <p className="checkout-subtitle">
-              Your booking will be confirmed only after the payment is successfully received and verified.
-            </p>
-          </div>
-
-          <BookingProgress step={4} />
-
-          <div className="checkout-section-title">Trip Details</div>
-          <div className="trip-details-box checkout-trip-details-box">
-            <div className="trip-detail-row"><span className="trip-detail-label">Trip Type</span><span className="trip-detail-value">{bookingInfo.tripType || '—'}</span></div>
-            <div className="trip-detail-row"><span className="trip-detail-label">Pickup &amp; Drop</span><span className="trip-detail-value">{`${bookingInfo.from || 'Pickup'} → ${bookingInfo.to || 'Drop'}`}</span></div>
-            <div className="trip-detail-row"><span className="trip-detail-label">Date &amp; Time</span><span className="trip-detail-value">{`${bookingInfo.dateISO || '—'}, ${bookingInfo.timeStr || '—'}`}</span></div>
-            <div className="trip-detail-row"><span className="trip-detail-label">Car Type</span><span className="trip-detail-value">{`${bookingInfo.cabType || 'Cab'} · ${bookingInfo.cabName || 'Selected cab'}`}</span></div>
-          </div>
-
-          <div className="checkout-fare-summary">
-            <div
-              aria-expanded={breakdownOpen}
-              className="psb-fare-row"
-              id="checkoutFareToggle"
-              role="button"
-              tabIndex={0}
-              onClick={() => setBreakdownOpen((v) => !v)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  setBreakdownOpen((v) => !v);
-                }
-              }}
-            >
-              <div className="psb-fare-left"><span className="psb-fare-label">Total Price</span><span className="psb-info-icon">i</span></div>
-              <div className="psb-fare-price-block">
-                <span className="psb-fare-original">{formatFareAmount(originalFare)}</span>
-                <span className="psb-fare-amount">{formatFareAmount(totalFare)}</span>
-                <span className="psb-fare-off">{offPct}% OFF</span>
+      <main className="flex-1 max-w-2xl mx-auto w-full px-4 sm:px-6 py-8 space-y-6">
+        <div className="rounded-lg bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border p-6 sm:p-8 space-y-6 shadow-sm">
+          <div className="flex items-start justify-between gap-4 border-b border-light-border dark:border-dark-border pb-4">
+            <div className="space-y-1">
+              <div className="text-label-sm uppercase tracking-wider text-info dark:text-taxi-amber font-bold">
+                RAZORPAY SECURE CHECKOUT
               </div>
+              <h2 className="font-headline text-headline-md">Complete Your Payment</h2>
+              <p className="text-body-sm text-light-muted dark:text-dark-muted">
+                Your booking is confirmed once payment is verified and captured.
+              </p>
             </div>
+            {bookingInfo.bookingId && (
+              <span className="font-mono text-mono-sm px-2.5 py-1 rounded bg-light-surface-variant dark:bg-dark-surface-variant shrink-0">
+                {bookingInfo.bookingId}
+              </span>
+            )}
+          </div>
 
-            <div className={`psb-breakdown${breakdownOpen ? ' open' : ''}`} id="checkoutFareBreakdown">
-              <div className="psb-breakdown-row"><span>Base Fare</span><span>{formatFareAmount(Math.round(bookingInfo.fare || totalFare * 0.7058))}</span></div>
-              <div className="psb-breakdown-row"><span>Driver Allowance</span><span>{formatFareAmount(Math.round(bookingInfo.driverAllowance || totalFare * 0.2466))}</span></div>
-              <div className="psb-breakdown-row"><span>GST</span><span>{formatFareAmount(Math.round(bookingInfo.gst || totalFare * 0.0476))}</span></div>
-              <div className="psb-breakdown-row"><span>Additional Requests</span><span>{formatFareAmount(addonAmount)}</span></div>
-              <div className="psb-breakdown-row psb-breakdown-total"><span>Total Price</span><span>{formatFareAmount(totalFare)}</span></div>
+          <div className="p-4 rounded-md bg-light-surface-variant dark:bg-dark-surface-variant space-y-2 text-body-sm">
+            <div className="flex justify-between gap-2">
+              <span className="text-light-muted dark:text-dark-muted">Route</span>
+              <span className="font-medium text-right">{routeLine}</span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span className="text-light-muted dark:text-dark-muted">Cab</span>
+              <span className="font-medium text-right">
+                {bookingInfo.cabType || 'Cab'} · {bookingInfo.cabName || 'Selected cab'}
+              </span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span className="text-light-muted dark:text-dark-muted">Schedule</span>
+              <span className="font-medium tabular-nums text-right">
+                {bookingInfo.dateISO || '—'}, {bookingInfo.timeStr || '—'}
+              </span>
             </div>
           </div>
 
-          <div className="checkout-methods-box">
-            <div className="checkout-methods-heading">Choose Payment Method</div>
-            <div className="checkout-methods-subtitle">Select one method. The secure Razorpay window will open next.</div>
-            <div className="checkout-method-grid">
+          <div className="rounded-md border border-light-border dark:border-dark-border p-4 space-y-3">
+            <button
+              type="button"
+              id="checkoutFareToggle"
+              aria-expanded={breakdownOpen}
+              onClick={() => setBreakdownOpen((v) => !v)}
+              className="w-full flex items-center justify-between gap-2 text-left"
+            >
+              <div>
+                <div className="text-label-md text-light-muted dark:text-dark-muted flex items-center gap-1">
+                  <span>Total Trip Price</span>
+                  <Icon name={breakdownOpen ? 'expand_less' : 'expand_more'} className="text-[16px]" />
+                </div>
+                <div className="flex items-center gap-2 mt-0.5">
+                  <span className="text-body-sm line-through text-light-muted dark:text-dark-muted tabular-nums">
+                    {formatFareAmount(originalFare)}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full bg-success-soft text-on-success-soft text-label-sm tabular-nums">
+                    {offPct}% OFF
+                  </span>
+                </div>
+              </div>
+              <div className="text-right">
+                <div className="font-headline font-bold text-headline-md tabular-nums">
+                  {formatFareAmount(totalFare)}
+                </div>
+                <div className="text-label-sm text-on-taxi-amber-soft dark:text-taxi-amber tabular-nums">
+                  Payable now: {payAmountText}
+                </div>
+              </div>
+            </button>
+
+            {breakdownOpen && (
+              <div id="checkoutFareBreakdown" className="pt-3 border-t border-light-border dark:border-dark-border space-y-1.5 text-body-sm">
+                <div className="flex justify-between">
+                  <span className="text-light-muted dark:text-dark-muted">Base Fare</span>
+                  <span className="tabular-nums">{formatFareAmount(Math.round(bookingInfo.fare || totalFare * 0.7058))}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-light-muted dark:text-dark-muted">Driver Allowance</span>
+                  <span className="tabular-nums">{formatFareAmount(Math.round(bookingInfo.driverAllowance || totalFare * 0.2466))}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-light-muted dark:text-dark-muted">GST</span>
+                  <span className="tabular-nums">{formatFareAmount(Math.round(bookingInfo.gst || totalFare * 0.0476))}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-light-muted dark:text-dark-muted">Additional Requests</span>
+                  <span className="tabular-nums">{formatFareAmount(addonAmount)}</span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-3">
+            <div>
+              <h3 className="font-headline text-headline-sm">Choose Payment Method</h3>
+              <p className="text-body-sm text-light-muted dark:text-dark-muted">
+                Select one method. The secure Razorpay window will open next.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {METHODS.map((m) => {
                 const isSelected = selectedMethod === m.key;
                 return (
-                  <label
+                  <button
                     key={m.key}
-                    className={`checkout-method${isSelected ? ' selected' : ''}`}
-                    onClick={(e) => {
-                      e.preventDefault();
+                    type="button"
+                    onClick={() => {
                       setSelectedMethod(isSelected ? '' : m.key);
                       setStatus({ message: '', type: '' });
                     }}
+                    className={`p-3.5 rounded-md border text-left flex items-start gap-3 transition-colors ${
+                      isSelected
+                        ? 'border-taxi-amber bg-taxi-amber-soft/40 dark:bg-dark-surface-variant'
+                        : 'border-light-border dark:border-dark-border hover:border-taxi-amber/60'
+                    }`}
                   >
-                    <span className="checkout-method-icon">{m.icon}</span>
-                    <span className="checkout-method-copy">
-                      <span className="checkout-method-name">{m.name}</span>
-                      <span className="checkout-method-desc">{m.desc}</span>
+                    <span className="w-9 h-9 rounded bg-light-surface-variant dark:bg-dark-surface-variant flex items-center justify-center text-taxi-amber shrink-0">
+                      <Icon name={m.icon} className="text-[20px]" />
                     </span>
-                    <input checked={isSelected} name="checkoutMethod" readOnly type="radio" value={m.key} />
-                  </label>
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold text-body-md">{m.name}</span>
+                      <span className="block text-body-sm text-light-muted dark:text-dark-muted">{m.desc}</span>
+                    </span>
+                  </button>
                 );
               })}
             </div>
           </div>
 
-          <div className="checkout-security-note">
-            <svg fill="none" height="18" viewBox="0 0 24 24" width="18">
-              <rect height="10" rx="2" stroke="currentColor" strokeWidth="2" width="14" x="5" y="10" />
-              <path d="M8 10V7a4 4 0 018 0v3" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
-            </svg>
+          <div className="p-3 rounded bg-light-surface-variant dark:bg-dark-surface-variant flex items-center gap-2.5 text-body-sm text-light-muted dark:text-dark-muted">
+            <Icon name="lock" className="text-[18px] text-success shrink-0" />
             <span>
-              Payment details are entered securely in Razorpay Checkout. Card or UPI details are never stored in this
-              booking form.
+              Payment details are entered securely in Razorpay Checkout. Card or UPI details are never stored here.
             </span>
           </div>
 
           <button
-            className="checkout-pay-btn"
-            disabled={busy || (!selectedMethod && !pendingRazorpayResponse)}
             id="openGatewayBtn"
+            disabled={busy || (!selectedMethod && !pendingRazorpayResponse)}
             type="button"
             onClick={handlePayClick}
+            className="w-full h-12 rounded bg-taxi-amber hover:bg-taxi-amber-hover text-on-taxi-amber font-bold text-body-lg transition-colors disabled:opacity-50"
           >
             {buttonLabel}
           </button>
 
-          <div className="premium-reassurance">
-            <svg fill="none" height="14" viewBox="0 0 24 24" width="14">
-              <path d="M12 3l7 3v5c0 4.6-2.9 8.2-7 10-4.1-1.8-7-5.4-7-10V6l7-3z" stroke="currentColor" strokeWidth="2" />
-              <path d="M9 12l2 2 4-4" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
-            </svg>
-            <span>Secure checkout • No payment details stored</span>
-          </div>
-
-          <div
-            aria-live="polite"
-            className={`checkout-status${status.message ? ' show' : ''}${status.type ? ` ${status.type}` : ''}`}
-            id="checkoutStatus"
-            role="status"
-          >
-            {status.message}
-          </div>
+          {status.message && (
+            <div
+              id="checkoutStatus"
+              role="status"
+              aria-live="polite"
+              className={`p-3 rounded text-body-sm font-medium ${
+                status.type === 'error'
+                  ? 'bg-error-soft text-on-error-soft'
+                  : status.type === 'success'
+                    ? 'bg-success-soft text-on-success-soft'
+                    : 'bg-info-soft text-on-info-soft'
+              }`}
+            >
+              {status.message}
+            </div>
+          )}
         </div>
-      </div>
+      </main>
 
       {processingState !== 'idle' && (
         <div
-          aria-hidden="false"
-          aria-live="assertive"
-          className="payment-processing-overlay show"
           id="paymentProcessingOverlay"
           role="status"
+          aria-live="assertive"
+          className="fixed inset-0 z-50 bg-navy-brand/75 backdrop-blur-sm flex items-center justify-center p-4"
         >
-          <div className={`payment-processing-card${processingState === 'success' ? ' success' : ''}`}>
-            <div className="payment-processing-main">
-              <div aria-hidden="true" className="payment-speed-car-loader">
-                <div className="payment-city-track" />
-                <div className="payment-speed-shadow" />
-                <div className="payment-moving-road" />
-                <div className="payment-racing-car">
-                  <img alt="" className="payment-racing-car-image" src="/images/img_054.webp" />
-                  <span className="payment-photo-wheel rear" />
-                  <span className="payment-photo-wheel front" />
+          <div className="w-full max-w-sm rounded-lg bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border p-8 text-center space-y-4 shadow-2xl">
+            {processingState === 'processing' ? (
+              <>
+                <div className="w-16 h-16 rounded-full bg-taxi-amber-soft text-on-taxi-amber-soft mx-auto flex items-center justify-center">
+                  <Icon name="progress_activity" className="text-[32px] animate-spin" />
                 </div>
-              </div>
-              <div className="payment-processing-title">Payment Processing</div>
-              <div className="payment-processing-text">
-                Please wait while we securely confirm your payment. Do not close this page.
-              </div>
-              <div className="payment-processing-dots"><span /><span /><span /></div>
-            </div>
-            <div className="payment-success-stage">
-              <div className="payment-confetti"><i /><i /><i /><i /><i /><i /><i /><i /><i /></div>
-              <div className="payment-success-rings" />
-              <div className="payment-success-check">
-                <svg aria-hidden="true" viewBox="0 0 92 92">
-                  <path d="M27 47l13 13 26-29" />
-                </svg>
-              </div>
-              <div className="payment-success-title">Payment Successful!</div>
-              <div className="payment-success-amount" id="paymentSuccessAmount">
-                {`${formatFareAmount(Math.round(bookingInfo.finalAmount || 0))} Paid`}
-              </div>
-              <div className="payment-success-copy">Your booking is now confirmed</div>
-            </div>
+                <h3 className="font-headline text-headline-md">Payment Processing</h3>
+                <p className="text-body-sm text-light-muted dark:text-dark-muted">
+                  Please wait while we securely verify your payment. Do not close this page.
+                </p>
+              </>
+            ) : (
+              <>
+                <div className="w-16 h-16 rounded-full bg-success-soft text-on-success-soft mx-auto flex items-center justify-center">
+                  <Icon name="verified" className="text-[34px]" />
+                </div>
+                <h3 className="font-headline text-headline-md">Payment Successful!</h3>
+                <div id="paymentSuccessAmount" className="font-headline font-bold text-headline-lg text-success tabular-nums">
+                  {payAmountText} Paid
+                </div>
+                <p className="text-body-sm text-light-muted dark:text-dark-muted">
+                  Your booking is now confirmed
+                </p>
+              </>
+            )}
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }

@@ -1,11 +1,6 @@
 import { BrowserRouter, Routes, Route, Link } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
-import './styles/site.css';
-import './styles/subpages.css';
-import './styles/home.css';
-import './styles/dashboard.css';
-import './styles/theme.css';
 import Home from './pages/Home';
 import Faq from './pages/Faq';
 import Contact from './pages/Contact';
@@ -16,9 +11,14 @@ import Dashboard from './pages/Dashboard';
 
 function NotFound() {
   return (
-    <div style={{ padding: '80px 20px', textAlign: 'center', fontFamily: 'sans-serif' }}>
-      <h1>Page not found</h1>
-      <p><Link to="/">Go to the D2Cabs home page</Link></p>
+    <div className="min-h-screen flex flex-col items-center justify-center p-6 text-center bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background space-y-3">
+      <h1 className="font-headline text-headline-lg">Page not found</h1>
+      <Link
+        to="/"
+        className="px-5 py-2.5 rounded bg-taxi-amber hover:bg-taxi-amber-hover text-on-taxi-amber font-semibold text-label-lg transition-colors"
+      >
+        Go to D2Cabs Home
+      </Link>
     </div>
   );
 }

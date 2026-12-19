@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import Icon from './Icon';
 
 export default function ContactHelpSection() {
   const [name, setName] = useState('');
@@ -17,124 +18,170 @@ export default function ContactHelpSection() {
     window.location.href = `https://wa.me/918889633535?text=${encodeURIComponent(msg)}`;
   }
 
+  const cards = [
+    {
+      href: 'tel:+918889633535',
+      icon: 'call',
+      title: '24×7 Dispatch Phone',
+      val: '+91 88896 33535',
+      cta: 'Call Now',
+    },
+    {
+      href: 'https://wa.me/918889633535',
+      external: true,
+      icon: 'chat',
+      title: 'WhatsApp Support',
+      val: '+91 88896 33535',
+      cta: 'Message Us',
+    },
+    {
+      href: 'https://www.google.com/maps/search/?api=1&query=22.741583,75.900139',
+      external: true,
+      icon: 'location_on',
+      title: 'Indore Office',
+      val: '101 H.S Tower MR9 Indore',
+      cta: 'View Location',
+    },
+    {
+      href: 'mailto:d2cabs@gmail.com',
+      icon: 'mail',
+      title: 'Support Email',
+      val: 'd2cabs@gmail.com',
+      cta: 'Email Now',
+    },
+  ];
+
   return (
-    <>
-      <section aria-labelledby="needHelpTitle" className="need-help-section">
-        <h2 className="d2-heading need-help-heading" id="needHelpTitle">
-          <span>Get In Touch?</span>
+    <section aria-labelledby="needHelpTitle" className="max-w-7xl mx-auto w-full px-4 sm:px-6 py-12 space-y-10">
+      <div className="space-y-1">
+        <span className="text-label-sm uppercase tracking-wider text-on-taxi-amber-soft dark:text-taxi-amber font-bold">
+          24×7 INDORE SUPPORT
+        </span>
+        <h2 id="needHelpTitle" className="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
+          Get In Touch
         </h2>
-        <p className="need-help-subheading">We are here to help with your ride, booking or payment.</p>
+        <p className="text-body-md text-light-muted dark:text-dark-muted">
+          We are here to help with your ride, booking, or payment.
+        </p>
+      </div>
 
-        <div className="need-help-cards">
-          <a className="need-help-card" href="tel:+918889633535">
-            <div className="need-help-icon">
-              <svg aria-hidden="true" viewBox="0 0 24 24">
-                <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.2 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.9.33 1.78.62 2.63a2 2 0 0 1-.45 2.11L8 9.73a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.85.29 1.73.5 2.63.62A2 2 0 0 1 22 16.92Z" />
-              </svg>
-            </div>
-            <strong>Call Us</strong>
-            <small>+91 88896 33535</small>
-            <b>Call Now</b>
-          </a>
-
-          <a className="need-help-card" href="https://wa.me/918889633535" rel="noopener noreferrer">
-            <div className="need-help-icon">
-              <svg aria-hidden="true" className="need-help-whatsapp-svg" viewBox="0 0 16 16">
-                <path d="M13.6 2.3A7.9 7.9 0 0 0 8 0C3.6 0 0 3.6 0 8c0 1.4.4 2.7 1 3.9L0 16l4.2-1.1c1.2.7 2.5 1 3.8 1 4.4 0 8-3.6 8-8 0-2.1-.8-4.1-2.4-5.6ZM8 14.6c-1.2 0-2.4-.3-3.4-.9l-.2-.1-2.5.7.7-2.4-.1-.2C1.8 10.6 1.4 9.3 1.4 8 1.4 4.4 4.4 1.4 8 1.4s6.6 3 6.6 6.6-3 6.6-6.6 6.6Zm3.6-4.9c-.2-.1-1.2-.6-1.4-.7-.2-.1-.3-.1-.4.1-.1.2-.5.7-.6.8-.1.1-.2.2-.4.1-.2-.1-.8-.3-1.5-1-.6-.5-1-1.2-1.1-1.4-.1-.2 0-.3.1-.4l.3-.4c.1-.1.1-.2.2-.3.1-.1 0-.2 0-.3 0-.1-.4-1-.6-1.4-.2-.4-.3-.3-.4-.3h-.3c-.1 0-.3 0-.5.2-.2.2-.7.7-.7 1.7s.7 1.9.8 2c.1.1 1.4 2.2 3.5 3.1.5.2.9.4 1.2.5.5.2.9.2 1.2.1.4-.1 1.2-.5 1.4-.9.2-.4.2-.8.1-.9-.1-.1-.2-.1-.4-.2Z" />
-              </svg>
-            </div>
-            <strong>WhatsApp</strong>
-            <small>+91 88896 33535</small>
-            <b>Message Us</b>
-          </a>
-
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        {cards.map((card) => (
           <a
-            className="need-help-card"
-            href="https://www.google.com/maps/search/?api=1&query=22.741583,75.900139"
-            rel="noopener noreferrer"
-            target="_blank"
+            key={card.title}
+            href={card.href}
+            target={card.external ? '_blank' : undefined}
+            rel={card.external ? 'noopener noreferrer' : undefined}
+            className="rounded-lg bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border hover:border-taxi-amber p-5 space-y-2.5 shadow-sm transition-colors flex flex-col justify-between"
           >
-            <div className="need-help-icon">
-              <svg aria-hidden="true" viewBox="0 0 24 24">
-                <path d="M12 21s7-6.1 7-12A7 7 0 0 0 5 9c0 5.9 7 12 7 12Z" />
-                <circle cx="12" cy="9" r="2.4" />
-              </svg>
+            <div className="space-y-2.5">
+              <div className="w-10 h-10 rounded-md bg-taxi-amber-soft text-on-taxi-amber-soft flex items-center justify-center">
+                <Icon name={card.icon} className="text-[20px]" />
+              </div>
+              <div className="text-label-sm uppercase tracking-wider text-light-muted dark:text-dark-muted">
+                {card.title}
+              </div>
+              <div className="font-headline font-semibold text-body-lg text-light-on-surface dark:text-dark-on-surface tabular-nums break-words">
+                {card.val}
+              </div>
             </div>
-            <strong>Address</strong>
-            <small>101 H.S Tower MR9 Indore</small>
-            <b>View Location</b>
+            <div className="text-label-md text-on-taxi-amber-soft dark:text-taxi-amber font-semibold inline-flex items-center gap-1 pt-1">
+              <span>{card.cta}</span>
+              <Icon name="arrow_forward" className="text-[15px]" />
+            </div>
           </a>
+        ))}
+      </div>
 
-          <a className="need-help-card" href="mailto:d2cabs@gmail.com">
-            <div className="need-help-icon">
-              <svg aria-hidden="true" viewBox="0 0 24 24">
-                <rect height="14" rx="2" width="18" x="3" y="5" />
-                <path d="m4 7 8 6 8-6" />
-              </svg>
-            </div>
-            <strong>Email Us</strong>
-            <small>d2cabs@gmail.com</small>
-            <b>Email Now</b>
-          </a>
+      <div className="rounded-lg bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border p-6 sm:p-8 shadow-sm max-w-3xl space-y-4">
+        <div>
+          <h3 id="askQuestionTitle" className="font-headline text-headline-sm">
+            Still have a question?
+          </h3>
+          <p className="text-body-sm text-light-muted dark:text-dark-muted">
+            Send your query directly to our WhatsApp support desk for a quick reply.
+          </p>
         </div>
-      </section>
 
-      <section aria-labelledby="askQuestionTitle" className="ask-question-section still-question-section">
-        <div className="ask-question-card">
-          <h2 className="d2-heading ask-question-heading" id="askQuestionTitle">
-            <span>Still have a question?</span>
-          </h2>
-          <p className="ask-question-text">Ask us anything about your ride, booking or payment.</p>
-          <form id="askQuestionForm" onSubmit={handleSubmit}>
-            <input
-              aria-label="Your name"
-              autoComplete="name"
-              className="ask-question-input ask-question-field"
-              id="askQuestionName"
-              placeholder="Your name"
-              required
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-            <input
-              aria-label="Mobile number"
-              autoComplete="tel"
-              className="ask-question-input ask-question-field"
-              id="askQuestionPhone"
-              inputMode="tel"
-              pattern="[0-9 +()-]{10,}"
-              placeholder="Mobile number"
-              required
-              type="tel"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-            />
+        <form id="askQuestionForm" onSubmit={handleSubmit} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="askQuestionName" className="block text-label-md mb-1">
+                Your Name
+              </label>
+              <input
+                aria-label="Your name"
+                autoComplete="name"
+                id="askQuestionName"
+                placeholder="Your name"
+                required
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="w-full h-11 px-3.5 rounded border border-light-border-strong dark:border-dark-border-strong bg-light-background dark:bg-dark-surface-variant text-[16px] sm:text-body-md focus:outline-none focus:ring-2 focus:ring-taxi-amber"
+              />
+            </div>
+            <div>
+              <label htmlFor="askQuestionPhone" className="block text-label-md mb-1">
+                Mobile Number
+              </label>
+              <input
+                aria-label="Mobile number"
+                autoComplete="tel"
+                id="askQuestionPhone"
+                inputMode="tel"
+                pattern="[0-9 +()-]{10,}"
+                placeholder="Mobile number"
+                required
+                type="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                className="w-full h-11 px-3.5 rounded border border-light-border-strong dark:border-dark-border-strong bg-light-background dark:bg-dark-surface-variant text-[16px] sm:text-body-md tabular-nums focus:outline-none focus:ring-2 focus:ring-taxi-amber"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="askQuestionEmail" className="block text-label-md mb-1">
+              Email Address (optional)
+            </label>
             <input
               aria-label="Email address"
               autoComplete="email"
-              className="ask-question-input ask-question-field"
               id="askQuestionEmail"
               placeholder="Email address (optional)"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              className="w-full h-11 px-3.5 rounded border border-light-border-strong dark:border-dark-border-strong bg-light-background dark:bg-dark-surface-variant text-[16px] sm:text-body-md focus:outline-none focus:ring-2 focus:ring-taxi-amber"
             />
+          </div>
+
+          <div>
+            <label htmlFor="askQuestionText" className="block text-label-md mb-1">
+              Your Question
+            </label>
             <textarea
               aria-label="Your question"
-              className="ask-question-input"
-              id="askQuestionInput"
-              placeholder="Type your question here..."
+              id="askQuestionText"
+              placeholder="Write your question about a ride, booking or payment..."
               required
+              rows={4}
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
+              className="w-full p-3.5 rounded border border-light-border-strong dark:border-dark-border-strong bg-light-background dark:bg-dark-surface-variant text-[16px] sm:text-body-md focus:outline-none focus:ring-2 focus:ring-taxi-amber"
             />
-            <button className="ask-question-submit" type="submit">
-              Send
-            </button>
-          </form>
-        </div>
-      </section>
-    </>
+          </div>
+
+          <button
+            type="submit"
+            className="w-full sm:w-auto px-6 h-11 rounded bg-taxi-amber hover:bg-taxi-amber-hover text-on-taxi-amber font-semibold text-label-lg inline-flex items-center justify-center gap-2 transition-colors"
+          >
+            <Icon name="chat" className="text-[18px]" />
+            <span>Send on WhatsApp</span>
+          </button>
+        </form>
+      </div>
+    </section>
   );
 }

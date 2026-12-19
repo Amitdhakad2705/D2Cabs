@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import Icon from './Icon';
 
 const NAV_LINKS = [
   { to: '/', label: 'Home' },
@@ -11,30 +12,9 @@ const NAV_LINKS = [
   { to: '/contact', label: 'Contact' },
 ];
 
-function ThemeIcon({ theme }) {
-  if (theme === 'dark') {
-    return (
-      <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
-        <circle cx="12" cy="12" r="4.5" stroke="currentColor" strokeWidth="2" />
-        <path
-          d="M12 2v2.5M12 19.5V22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2 12h2.5M19.5 12H22M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"
-          stroke="currentColor"
-          strokeLinecap="round"
-          strokeWidth="2"
-        />
-      </svg>
-    );
-  }
-  return (
-    <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
-      <path
-        d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"
-        stroke="currentColor"
-        strokeLinejoin="round"
-        strokeWidth="2"
-      />
-    </svg>
-  );
+function isRouteActive(to, pathname) {
+  if (to === '/') return pathname === '/' || pathname === '/index.html';
+  return pathname.startsWith(to);
 }
 
 export default function Navbar() {
@@ -43,204 +23,193 @@ export default function Navbar() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [hidden, setHidden] = useState(false);
-
-  const navRef = useRef(null);
-  const menuBtnRef = useRef(null);
+  const darkMode = theme === 'dark';
 
   useEffect(() => {
     setMenuOpen(false);
-    setHidden(false);
   }, [pathname]);
 
   useEffect(() => {
-    function handleOutsideClick(e) {
-      if (
-        menuOpen &&
-        navRef.current &&
-        !navRef.current.contains(e.target) &&
-        menuBtnRef.current &&
-        !menuBtnRef.current.contains(e.target)
-      ) {
-        setMenuOpen(false);
-      }
-    }
-    document.addEventListener('click', handleOutsideClick);
-    return () => document.removeEventListener('click', handleOutsideClick);
-  }, [menuOpen]);
-
-  useEffect(() => {
-    let lastY = window.scrollY || window.pageYOffset || 0;
-    let ticking = false;
-
-    function onScroll() {
-      const y = window.scrollY || window.pageYOffset || 0;
-      if (y > lastY && y > 80) {
-        setHidden(true);
-        setMenuOpen(false);
-      } else if (y < lastY) {
-        setHidden(false);
-      }
-      lastY = y < 0 ? 0 : y;
-      ticking = false;
-    }
-
-    function handleScroll() {
-      if (!ticking) {
-        window.requestAnimationFrame(onScroll);
-        ticking = true;
-      }
-    }
-
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
-
-  useEffect(() => {
     function onKeyDown(e) {
-      if (e.key === 'Escape') {
-        setMenuOpen(false);
-      }
+      if (e.key === 'Escape') setMenuOpen(false);
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  const firstName = String(user?.name || 'Account').trim().split(/\s+/)[0];
+
   return (
-    <>
-      <header aria-label="D2Cabs header" className={`faq-header${hidden ? ' d2-header-hidden' : ''}`}>
-        <button
-          ref={menuBtnRef}
-          aria-expanded={menuOpen}
-          aria-label={menuOpen ? 'Close menu' : 'Open menu'}
-          className="faq-header-menu"
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            setMenuOpen((v) => !v);
-          }}
-        >
-          <svg aria-hidden="true" viewBox="0 0 24 24">
-            {menuOpen ? (
-              <path d="M6 6l12 12M18 6L6 18" />
-            ) : (
-              <path d="M4 7h16M4 12h16M4 17h16" />
-            )}
-          </svg>
-        </button>
-
-        <nav aria-label="Quick navigation" className="d2-desktop-links">
-          {NAV_LINKS.map((item) => {
-            const isActive =
-              item.to === '/' ? pathname === '/' || pathname === '/index.html' : pathname.startsWith(item.to);
-            return (
-              <Link key={item.to} className={isActive ? 'active' : undefined} to={item.to}>
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
-
-        <Link aria-label="D2Cabs home" className="faq-header-brand" to="/">
-          <span className="faq-header-logo">D2Cabs</span>
-          <small>DRIVE TO COMFORT</small>
-        </Link>
-
-        <div className="d2-header-actions">
+    <header className="sticky top-0 z-40 bg-light-surface dark:bg-dark-surface border-b border-light-border dark:border-dark-border no-print">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 lg:h-[76px] flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
           <button
-            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="d2-theme-btn"
-            title={theme === 'dark' ? 'Light Mode' : 'Dark Mode'}
             type="button"
-            onClick={toggleTheme}
+            onClick={() => setMenuOpen((v) => !v)}
+            aria-expanded={menuOpen}
+            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+            className="lg:hidden w-11 h-11 rounded flex items-center justify-center border border-light-border dark:border-dark-border text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors"
           >
-            <ThemeIcon theme={theme} />
+            <Icon name={menuOpen ? 'close' : 'menu'} className="text-[22px]" />
           </button>
 
-          <button
-            aria-label={user ? 'My Account' : 'Login or Sign up'}
-            className={`faq-header-cta-right${user ? ' is-logged-in' : ''}`}
-            id="authBtn"
-            title={user ? user.name || 'My Account' : 'Login'}
-            type="button"
-            onClick={() => {
-              setMenuOpen(false);
-              if (user) {
-                navigate('/dashboard');
-              } else {
-                openAuth('login');
-              }
-            }}
-          >
-            {user ? (
-              <svg aria-hidden="true" className="d2-account-icon" fill="none" viewBox="0 0 24 24">
-                <circle cx="12" cy="8.5" r="4" stroke="currentColor" strokeWidth="2.1" />
-                <path
-                  d="M4.5 20c0-3.6 3.36-6.2 7.5-6.2s7.5 2.6 7.5 6.2"
-                  stroke="currentColor"
-                  strokeLinecap="round"
-                  strokeWidth="2.1"
-                />
-              </svg>
-            ) : (
-              <>
-                <svg aria-hidden="true" className="d2-login-icon" fill="none" viewBox="0 0 24 24">
-                  <path
-                    d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"
-                    stroke="currentColor"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2.1"
-                  />
-                  <path
-                    d="M10 17l5-5-5-5M15 12H3"
-                    stroke="currentColor"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2.1"
-                  />
-                </svg>
-                <span>Login</span>
-              </>
-            )}
-          </button>
+          <Link to="/" className="flex items-center gap-2.5 sm:gap-3 group">
+            <div className="w-9 h-9 lg:w-12 lg:h-12 rounded-md bg-taxi-amber text-on-taxi-amber flex items-center justify-center shrink-0 transition-transform group-hover:scale-[1.02] shadow-sm">
+              <Icon name="local_taxi" className="text-[20px] lg:text-[26px]" />
+            </div>
+            <div className="leading-tight">
+              <div className="font-headline font-bold text-[18px] lg:text-[20px] tracking-tight text-light-on-surface dark:text-dark-on-surface">
+                D2Cabs
+              </div>
+              <div className="text-[10px] lg:text-[11px] font-semibold tracking-[0.12em] uppercase text-light-muted dark:text-dark-muted">
+                DRIVE TO COMFORT
+              </div>
+            </div>
+          </Link>
         </div>
 
-        <nav
-          ref={navRef}
-          aria-label="Primary navigation"
-          className={`faq-header-nav${menuOpen ? ' d2-menu-open' : ''}`}
-          hidden={!menuOpen}
-        >
-          {NAV_LINKS.map((item) => {
-            const isActive =
-              item.to === '/' ? pathname === '/' || pathname === '/index.html' : pathname.startsWith(item.to);
+        <nav className="hidden lg:flex items-center gap-1" aria-label="Main navigation">
+          {NAV_LINKS.map((link) => {
+            const active = isRouteActive(link.to, pathname);
             return (
               <Link
-                key={item.to}
-                className={isActive ? 'active' : undefined}
-                to={item.to}
-                onClick={() => setMenuOpen(false)}
+                key={link.to}
+                to={link.to}
+                className={`px-3.5 py-2 rounded-full text-label-lg transition-colors ${
+                  active
+                    ? 'bg-taxi-amber-soft text-on-taxi-amber-soft dark:bg-dark-surface-variant dark:text-taxi-amber'
+                    : 'text-light-muted dark:text-dark-muted hover:text-light-on-surface dark:hover:text-dark-on-surface hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant'
+                }`}
               >
-                {item.label}
+                {link.label}
               </Link>
             );
           })}
-          {user && (
-            <Link
-              className={pathname.startsWith('/dashboard') ? 'active' : undefined}
-              to="/dashboard"
-              onClick={() => setMenuOpen(false)}
-            >
-              My Account
-            </Link>
-          )}
-          <button className="d2-mobile-theme-btn" type="button" onClick={toggleTheme}>
-            <ThemeIcon theme={theme} />
-            <span>{theme === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>
-          </button>
         </nav>
-      </header>
-    </>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={darkMode ? 'Light Mode' : 'Dark Mode'}
+            className="w-11 h-11 rounded flex items-center justify-center border border-light-border dark:border-dark-border text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors"
+          >
+            <Icon name={darkMode ? 'light_mode' : 'dark_mode'} className="text-[20px]" />
+          </button>
+
+          {user ? (
+            <Link
+              to="/dashboard"
+              aria-label="My Account"
+              title={user.name || 'My Account'}
+              className="flex items-center gap-2 pl-1.5 pr-3 min-h-[44px] rounded-full border border-light-border dark:border-dark-border bg-light-surface-variant/60 dark:bg-dark-surface-variant hover:border-taxi-amber transition-colors"
+            >
+              <span className="w-7 h-7 rounded-full bg-navy-brand text-on-navy-brand dark:bg-taxi-amber dark:text-on-taxi-amber flex items-center justify-center">
+                <Icon name="person" className="text-[17px]" />
+              </span>
+              <span className="hidden sm:inline text-label-lg text-light-on-surface dark:text-dark-on-surface">
+                {firstName}
+              </span>
+            </Link>
+          ) : (
+            <button
+              type="button"
+              id="authBtn"
+              onClick={() => {
+                setMenuOpen(false);
+                openAuth('login');
+              }}
+              className="inline-flex items-center gap-2 px-3.5 sm:px-4 min-h-[44px] rounded bg-navy-brand hover:bg-navy-hover text-on-navy-brand dark:bg-taxi-amber dark:hover:bg-taxi-amber-hover dark:text-on-taxi-amber text-label-lg font-semibold transition-colors"
+            >
+              <Icon name="login" className="text-[18px]" />
+              <span>Login</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {menuOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex">
+          <div className="fixed inset-0 bg-navy-brand/60 backdrop-blur-sm" onClick={() => setMenuOpen(false)} />
+          <div className="relative w-[300px] max-w-[85vw] bg-light-surface dark:bg-dark-surface h-full flex flex-col justify-between shadow-2xl border-r border-light-border dark:border-dark-border">
+            <div>
+              <div className="h-16 px-4 border-b border-light-border dark:border-dark-border flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-md bg-taxi-amber text-on-taxi-amber flex items-center justify-center">
+                    <Icon name="local_taxi" className="text-[20px]" />
+                  </div>
+                  <span className="font-headline font-bold text-[18px] text-light-on-surface dark:text-dark-on-surface">
+                    D2Cabs
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMenuOpen(false)}
+                  aria-label="Close navigation menu"
+                  className="w-11 h-11 rounded flex items-center justify-center hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface"
+                >
+                  <Icon name="close" className="text-[22px]" />
+                </button>
+              </div>
+              <nav className="p-4 space-y-1.5" aria-label="Mobile navigation">
+                {NAV_LINKS.map((link) => {
+                  const active = isRouteActive(link.to, pathname);
+                  return (
+                    <Link
+                      key={link.to}
+                      to={link.to}
+                      onClick={() => setMenuOpen(false)}
+                      className={`flex items-center justify-between px-4 min-h-[48px] rounded-md text-label-lg ${
+                        active
+                          ? 'bg-taxi-amber-soft text-on-taxi-amber-soft dark:bg-dark-surface-variant dark:text-taxi-amber'
+                          : 'text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant'
+                      }`}
+                    >
+                      <span>{link.label}</span>
+                      <Icon name="chevron_right" className="text-[18px]" />
+                    </Link>
+                  );
+                })}
+                <Link
+                  to="/dashboard"
+                  onClick={() => setMenuOpen(false)}
+                  className={`flex items-center justify-between px-4 min-h-[48px] rounded-md text-label-lg ${
+                    pathname.startsWith('/dashboard')
+                      ? 'bg-taxi-amber-soft text-on-taxi-amber-soft dark:bg-dark-surface-variant dark:text-taxi-amber'
+                      : 'text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant'
+                  }`}
+                >
+                  <span>My Account</span>
+                  <Icon name="dashboard" className="text-[18px]" />
+                </Link>
+              </nav>
+            </div>
+            <div className="p-4 border-t border-light-border dark:border-dark-border space-y-2.5">
+              <button
+                type="button"
+                onClick={toggleTheme}
+                className="w-full min-h-[48px] px-4 rounded-md border border-light-border dark:border-dark-border flex items-center justify-between text-label-lg text-light-on-surface dark:text-dark-on-surface"
+              >
+                <span>{darkMode ? 'Light Mode' : 'Dark Mode'}</span>
+                <Icon name={darkMode ? 'light_mode' : 'dark_mode'} className="text-[20px]" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  if (user) navigate('/dashboard');
+                  else openAuth('login');
+                }}
+                className="w-full min-h-[48px] px-4 rounded-md bg-taxi-amber hover:bg-taxi-amber-hover text-on-taxi-amber font-semibold text-label-lg flex items-center justify-center gap-2 transition-colors"
+              >
+                <Icon name={user ? 'person' : 'login'} className="text-[18px]" />
+                <span>{user ? 'Open Dashboard' : 'Login / Sign Up'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </header>
   );
 }
