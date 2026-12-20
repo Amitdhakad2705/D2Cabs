@@ -21,6 +21,7 @@ export default function CheckoutScreen({ bookingInfo, onBack, onConfirmed }) {
   const [pendingRazorpayResponse, setPendingRazorpayResponse] = useState(null);
   const [processingState, setProcessingState] = useState('idle'); // 'idle' | 'processing' | 'success'
   const [demoPayment, setDemoPayment] = useState(false);
+  const [demoGateway, setDemoGateway] = useState(null); // { orderId, amountRupees, method }
 
   useEffect(() => {
     let active = true;
@@ -77,7 +78,7 @@ export default function CheckoutScreen({ bookingInfo, onBack, onConfirmed }) {
         throw new Error(verification.message || 'Payment is not verified and captured yet. Booking is not confirmed.');
       }
 
-      const waitTargetMs = gatewayResponse.demoMode ? 1200 : 3000;
+      const waitTargetMs = gatewayResponse.demoMode ? 2200 : 3000;
       const remaining = Math.max(0, waitTargetMs - (Date.now() - startedAt));
       if (remaining) await new Promise((r) => setTimeout(r, remaining));
 
@@ -144,9 +145,10 @@ export default function CheckoutScreen({ bookingInfo, onBack, onConfirmed }) {
 
       if (order.demoMode) {
         setDemoPayment(true);
-        await verifyAndConfirmPayment({
-          demoMode: true,
+        setStatus({ message: '', type: '' });
+        setDemoGateway({
           orderId,
+          amountRupees: Math.round(orderAmount / 100) || Math.round(bookingInfo.finalAmount || 0),
           method: selectedMethod,
         });
         return;
@@ -393,38 +395,158 @@ export default function CheckoutScreen({ bookingInfo, onBack, onConfirmed }) {
         </div>
       </main>
 
+      {demoGateway && (
+        <div
+          id="demoGatewayModal"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Demo Payment Confirmation"
+          className="fixed inset-0 z-50 bg-navy-brand/70 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div className="animate-modal-pop w-full max-w-sm rounded-xl bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border shadow-2xl overflow-hidden">
+            <div className="bg-navy-brand text-on-navy-brand px-5 py-4 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-lg bg-taxi-amber p-1 flex items-center justify-center shrink-0">
+                  <img alt="D2Cabs" src="/images/d2cabs-logo.png" className="w-full h-full object-contain" />
+                </div>
+                <div>
+                  <div className="font-headline font-bold text-body-md leading-tight">D2 Cabs · Test Checkout</div>
+                  <div className="text-[11px] text-taxi-amber uppercase tracking-wider font-semibold">
+                    Demo Mode ({METHOD_LABELS[demoGateway.method] || 'UPI'})
+                  </div>
+                </div>
+              </div>
+              <div className="text-right">
+                <div className="font-headline font-bold text-headline-sm tabular-nums">
+                  {formatFareAmount(demoGateway.amountRupees)}
+                </div>
+              </div>
+            </div>
+
+            <div className="p-5 space-y-4">
+              <div className="p-3 rounded bg-light-surface-variant dark:bg-dark-surface-variant text-body-sm space-y-1">
+                <div className="flex justify-between">
+                  <span className="text-light-muted dark:text-dark-muted">Booking ID</span>
+                  <span className="font-mono font-semibold">{bookingInfo.bookingId || '—'}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-light-muted dark:text-dark-muted">Test Instrument</span>
+                  <span className="font-medium">
+                    {demoGateway.method === 'upi'
+                      ? 'success@razorpay'
+                      : demoGateway.method === 'card'
+                        ? '4111 •••• •••• 1111'
+                        : demoGateway.method === 'netbanking'
+                          ? 'Demo Bank (Instant)'
+                          : 'Demo Mobile Wallet'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-2.5">
+                <button
+                  id="demoConfirmPayBtn"
+                  type="button"
+                  onClick={async () => {
+                    const pending = demoGateway;
+                    setDemoGateway(null);
+                    await verifyAndConfirmPayment({
+                      demoMode: true,
+                      orderId: pending.orderId,
+                      method: pending.method,
+                    });
+                  }}
+                  className="w-full h-11 rounded bg-taxi-amber hover:bg-taxi-amber-hover text-on-taxi-amber font-bold text-label-lg transition-colors"
+                >
+                  Confirm &amp; Pay {formatFareAmount(demoGateway.amountRupees)} (Success)
+                </button>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDemoGateway(null);
+                      setBusy(false);
+                      setStatus({
+                        message: 'Demo payment failed (simulated decline). Booking is not confirmed. Please try again.',
+                        type: 'error',
+                      });
+                    }}
+                    className="h-10 rounded border border-error text-error hover:bg-error-soft text-label-md font-semibold transition-colors"
+                  >
+                    Simulate Fail
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDemoGateway(null);
+                      setBusy(false);
+                      setStatus({ message: 'Payment was cancelled. Your booking is not confirmed.', type: 'error' });
+                    }}
+                    className="h-10 rounded border border-light-border-strong dark:border-dark-border-strong hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-label-md font-semibold transition-colors"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {processingState !== 'idle' && (
         <div
           id="paymentProcessingOverlay"
           role="status"
           aria-live="assertive"
-          className="fixed inset-0 z-50 bg-navy-brand/75 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-navy-brand/60 backdrop-blur-sm flex items-center justify-center p-4"
         >
-          <div className="w-full max-w-sm rounded-lg bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border p-8 text-center space-y-4 shadow-2xl">
-            {processingState === 'processing' ? (
-              <>
-                <div className="w-16 h-16 rounded-full bg-taxi-amber-soft text-on-taxi-amber-soft mx-auto flex items-center justify-center">
-                  <Icon name="progress_activity" className="text-[32px] animate-spin" />
+          <div className={`payment-processing-card${processingState === 'success' ? ' success' : ''}`}>
+            <div className="payment-processing-main">
+              <div aria-hidden="true" className="payment-speed-car-loader">
+                <div className="payment-city-track" />
+                <div className="payment-speed-shadow" />
+                <div className="payment-moving-road" />
+                <div className="payment-racing-car">
+                  <img alt="" className="payment-racing-car-image" src="/images/img_054.webp" />
+                  <span className="payment-photo-wheel rear" />
+                  <span className="payment-photo-wheel front" />
                 </div>
-                <h3 className="font-headline text-headline-md">Payment Processing</h3>
-                <p className="text-body-sm text-light-muted dark:text-dark-muted">
-                  Please wait while we securely verify your payment. Do not close this page.
-                </p>
-              </>
-            ) : (
-              <>
-                <div className="w-16 h-16 rounded-full bg-success-soft text-on-success-soft mx-auto flex items-center justify-center">
-                  <Icon name="verified" className="text-[34px]" />
-                </div>
-                <h3 className="font-headline text-headline-md">Payment Successful!</h3>
-                <div id="paymentSuccessAmount" className="font-headline font-bold text-headline-lg text-success tabular-nums">
-                  {payAmountText} Paid
-                </div>
-                <p className="text-body-sm text-light-muted dark:text-dark-muted">
-                  Your booking is now confirmed
-                </p>
-              </>
-            )}
+              </div>
+              <div className="font-headline font-bold text-headline-sm text-navy-brand dark:text-taxi-amber">
+                Payment Processing
+              </div>
+              <p className="mt-1.5 text-body-sm text-light-muted dark:text-dark-muted">
+                Please wait while we securely confirm your payment. Do not close this page.
+              </p>
+              <div className="payment-processing-dots">
+                <span />
+                <span />
+                <span />
+              </div>
+            </div>
+
+            <div className="payment-success-stage">
+              <div className="payment-confetti">
+                <i /><i /><i /><i /><i /><i /><i /><i /><i />
+              </div>
+              <div className="payment-success-check">
+                <svg aria-hidden="true" viewBox="0 0 92 92">
+                  <path d="M27 47l13 13 26-29" />
+                </svg>
+              </div>
+              <div className="payment-success-title font-headline font-bold text-headline-md text-navy-brand dark:text-dark-on-surface">
+                Payment Successful!
+              </div>
+              <div
+                id="paymentSuccessAmount"
+                className="payment-success-amount mt-1.5 font-headline font-bold text-headline-md text-success tabular-nums"
+              >
+                {payAmountText} Paid
+              </div>
+              <div className="payment-success-copy mt-1.5 text-body-sm text-light-muted dark:text-dark-muted">
+                Your booking is now confirmed
+              </div>
+            </div>
           </div>
         </div>
       )}

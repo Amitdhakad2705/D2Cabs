@@ -8,6 +8,7 @@ import Services from './pages/Services';
 import About from './pages/About';
 import Privacy from './pages/Privacy';
 import Dashboard from './pages/Dashboard';
+import Pay from './pages/Pay';
 
 function NotFound() {
   return (
@@ -43,6 +44,7 @@ export default function App() {
             <Route path="/privacy.html" element={<Privacy />} />
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/dashboard.html" element={<Dashboard />} />
+            <Route path="/pay/:bookingId" element={<Pay />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>

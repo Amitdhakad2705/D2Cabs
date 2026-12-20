@@ -43,7 +43,6 @@ export default function Home() {
   const homeCardRef = useRef(null);
   const fromInputRef = useRef(null);
   const quoteSeqRef = useRef(0);
-  const payRestoredRef = useRef('');
 
   const [screen, setScreen] = useState('home'); // home | results | confirm | payment | pending | checkout | confirmation
   const [wheelModal, setWheelModal] = useState(null); // null | 'startDate' | 'startTime' | 'endDate' | 'endTime'
@@ -181,64 +180,9 @@ export default function Home() {
 
   const payBookingParam = searchParams.get('pay');
   useEffect(() => {
-    if (!payBookingParam || !authReady) return;
-    if (!user) {
-      showToast('Please log in to pay for your booking.');
-      openAuth('login');
-      return;
-    }
-    if (payRestoredRef.current === payBookingParam) return;
-    payRestoredRef.current = payBookingParam;
-
-    api
-      .get(`/bookings/${encodeURIComponent(payBookingParam)}`)
-      .then(({ booking: b }) => {
-        if (!['CONFIRMED', 'DRIVER_ASSIGNED', 'DRIVER_ON_THE_WAY', 'TRIP_STARTED'].includes(b.bookingStatus)) {
-          showToast('This booking is not ready for payment yet.');
-          return;
-        }
-        if (b.balanceDue <= 0) {
-          showToast('This booking is already fully paid.');
-          return;
-        }
-        const pct = b.paidAmount > 0 ? 100 : b.payPercent;
-        const payNow = pct === 100 ? b.balanceDue : Math.round((b.fare.finalAmount * pct) / 100);
-        const addonAmt = b.fare.addonAmount || 0;
-        setBookingInfo((prev) => ({
-          ...prev,
-          bookingId: b.bookingId,
-          fromDashboardPay: true,
-          serviceType: String(b.serviceType || 'outstation').toUpperCase(),
-          from: b.pickup.address,
-          to: b.drop.address,
-          tripType: b.tripType === 'round_trip' ? 'ROUND TRIP' : 'ONE WAY',
-          dateISO: String(b.journeyDate).slice(0, 10),
-          timeStr: b.journeyTime,
-          cabName: b.cabId?.name || 'Cab',
-          cabType: b.cabId?.category || 'Cab',
-          distanceKm: b.fare.distanceKm,
-          travelTimeText: '—',
-          fare: b.fare.baseFare,
-          driverAllowance: b.fare.driverAllowance,
-          gst: b.fare.gst,
-          discountAmount: b.fare.discountAmount,
-          discountPercent: b.fare.originalAmount > 0 ? Math.round((b.fare.discountAmount / b.fare.originalAmount) * 100) : 0,
-          originalPrice: b.fare.originalAmount - addonAmt,
-          offerPrice: b.fare.finalAmount - addonAmt,
-          addonAmount: addonAmt,
-          addons: b.addons || [],
-          paidPercent: pct,
-          finalAmount: payNow,
-          customerName: b.customerDetails.name,
-          customerPhone: b.customerDetails.phone,
-          customerEmail: b.customerDetails.email,
-        }));
-        setScreen('checkout');
-      })
-      .catch((err) => {
-        showToast(err.message || 'Unable to open this booking.');
-      });
-  }, [payBookingParam, authReady, user, openAuth, showToast]);
+    if (!payBookingParam) return;
+    navigate(`/pay/${encodeURIComponent(payBookingParam)}`, { replace: true });
+  }, [payBookingParam, navigate]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -568,6 +512,8 @@ export default function Home() {
     setTimeout(() => fromInputRef.current?.focus({ preventScroll: true }), 350);
     if (hint) showToast(hint);
   }
+
+  if (payBookingParam) return null;
 
   return (
     <SiteLayout isNonHome={false} title="D2Cabs — Drive to Comfort">

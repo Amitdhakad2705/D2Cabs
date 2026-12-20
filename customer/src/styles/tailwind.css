@@ -111,3 +111,382 @@
     display: none !important;
   }
 }
+
+/* Payment Processing Car Loader & Confetti Success Animation */
+.payment-processing-card {
+  position: relative;
+  overflow: hidden;
+  width: min(320px, 100%);
+  padding: 28px 22px 25px;
+  border-radius: 22px;
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 20px 54px rgba(15, 23, 42, 0.28);
+  text-align: center;
+  animation: d2ModalPop 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html.dark .payment-processing-card {
+  background: #111827;
+  color: #f1f5f9;
+  border: 1px solid #334155;
+}
+
+.payment-speed-car-loader {
+  position: relative;
+  width: calc(100% + 44px);
+  height: 185px;
+  margin: 0 -22px 16px;
+  overflow: hidden;
+}
+
+.payment-city-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 18px;
+  height: 168px;
+  z-index: 0;
+  opacity: 0.26;
+  background-image: url('/images/img_001.webp');
+  background-repeat: repeat-x;
+  background-size: 430px auto;
+  background-position: 0 bottom;
+  mix-blend-mode: multiply;
+  animation: paymentCityMove 4.8s linear infinite;
+}
+
+html.dark .payment-city-track {
+  opacity: 0.16;
+  filter: invert(1);
+  mix-blend-mode: screen;
+}
+
+.payment-racing-car {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  width: 221px;
+  height: 85px;
+  z-index: 3;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 7px 6px rgba(15, 23, 42, 0.22));
+}
+
+.payment-racing-car-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  transform: scaleX(-1);
+}
+
+.payment-photo-wheel {
+  position: absolute;
+  top: 54px;
+  width: 31px;
+  height: 31px;
+  border: 4px solid #0f172a;
+  border-radius: 50%;
+  z-index: 2;
+  background: repeating-conic-gradient(#f8fafc 0 8deg, #1e293b 8deg 36deg);
+  box-shadow: inset 0 0 0 3px #f8fafc;
+  animation: paymentRushWheel 0.5s linear infinite;
+}
+
+.payment-photo-wheel::after {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border-radius: 50%;
+  background: #f8fafc;
+  border: 2px solid #0f172a;
+}
+
+.payment-photo-wheel.front {
+  left: 158px;
+}
+
+.payment-photo-wheel.rear {
+  left: 34px;
+}
+
+.payment-speed-shadow {
+  position: absolute;
+  left: 65px;
+  right: 48px;
+  bottom: 15px;
+  height: 4px;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.16);
+  filter: blur(3px);
+}
+
+.payment-moving-road {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 18px;
+  overflow: hidden;
+}
+
+.payment-moving-road::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 3px;
+  border-radius: 4px;
+  background: #0f172a;
+}
+
+html.dark .payment-moving-road::before {
+  background: #475569;
+}
+
+.payment-moving-road::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 9px;
+  width: 430px;
+  height: 3px;
+  border-radius: 4px;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0 34px,
+    #f59e0b 34px 92px,
+    transparent 92px 126px,
+    #f59e0b 126px 180px,
+    transparent 180px 224px
+  );
+  animation: paymentRoadCruise 0.9s linear infinite;
+  opacity: 0.95;
+}
+
+.payment-processing-dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.payment-processing-dots span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #f59e0b;
+  animation: paymentDot 1s ease-in-out infinite;
+}
+
+.payment-processing-dots span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.payment-processing-dots span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+.payment-processing-main {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  filter: blur(0);
+  transition: opacity 0.4s ease, transform 0.46s cubic-bezier(0.4, 0, 0.2, 1), filter 0.38s ease;
+}
+
+.payment-success-stage {
+  display: flex;
+  position: absolute;
+  inset: 28px 22px 25px;
+  min-height: 270px;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(12px) scale(0.84);
+  filter: blur(5px);
+  transition: opacity 0.42s ease 0.12s, transform 0.55s cubic-bezier(0.2, 1.25, 0.35, 1) 0.1s, filter 0.4s ease 0.12s;
+  pointer-events: none;
+}
+
+.payment-processing-card.success .payment-processing-main {
+  opacity: 0;
+  transform: translateY(-10px) scale(0.95);
+  filter: blur(4px);
+  pointer-events: none;
+}
+
+.payment-processing-card.success .payment-success-stage {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0) scale(1);
+  filter: blur(0);
+}
+
+.payment-success-check {
+  width: 92px;
+  height: 92px;
+  margin: 8px auto 16px;
+  position: relative;
+  z-index: 2;
+  border-radius: 50%;
+}
+
+.payment-success-check::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 7px solid #fef3c7;
+  border-radius: 50%;
+}
+
+.payment-success-check::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 7px solid transparent;
+  border-top-color: #15803d;
+  border-right-color: #f59e0b;
+  border-radius: 50%;
+}
+
+.payment-success-check svg {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.payment-success-check path {
+  fill: none;
+  stroke: #15803d;
+  stroke-width: 5.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 64;
+  stroke-dashoffset: 64;
+}
+
+.payment-confetti {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.payment-confetti i {
+  position: absolute;
+  top: -14px;
+  width: 7px;
+  height: 13px;
+  border-radius: 2px;
+  background: #f59e0b;
+}
+
+.payment-confetti i:nth-child(2n) {
+  background: #1d4ed8;
+  width: 9px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.payment-confetti i:nth-child(3n) {
+  background: #15803d;
+}
+
+.payment-confetti i:nth-child(1) { left: 8%; animation-delay: 0.12s; }
+.payment-confetti i:nth-child(2) { left: 18%; animation-delay: 0.28s; }
+.payment-confetti i:nth-child(3) { left: 29%; animation-delay: 0.04s; }
+.payment-confetti i:nth-child(4) { left: 40%; animation-delay: 0.38s; }
+.payment-confetti i:nth-child(5) { left: 51%; animation-delay: 0.18s; }
+.payment-confetti i:nth-child(6) { left: 62%; animation-delay: 0.34s; }
+.payment-confetti i:nth-child(7) { left: 73%; animation-delay: 0.08s; }
+.payment-confetti i:nth-child(8) { left: 84%; animation-delay: 0.25s; }
+.payment-confetti i:nth-child(9) { left: 93%; animation-delay: 0.42s; }
+
+.payment-processing-card.success .payment-success-check {
+  animation: paymentSuccessPop 0.4s ease-out both;
+}
+
+.payment-processing-card.success .payment-success-check::before {
+  animation: paymentSuccessRingGreen 0.28s ease-out 0.9s forwards;
+}
+
+.payment-processing-card.success .payment-success-check::after {
+  animation: paymentSuccessSpinner 1.05s linear 0.08s forwards;
+}
+
+.payment-processing-card.success .payment-success-check path {
+  animation: paymentSuccessTick 0.45s ease-out 0.95s forwards;
+}
+
+.payment-processing-card.success .payment-success-title {
+  animation: paymentSuccessText 0.38s ease-out 0.65s both;
+}
+
+.payment-processing-card.success .payment-success-amount {
+  animation: paymentSuccessText 0.38s ease-out 0.78s both;
+}
+
+.payment-processing-card.success .payment-success-copy {
+  animation: paymentSuccessText 0.38s ease-out 0.9s both;
+}
+
+.payment-processing-card.success .payment-confetti i {
+  animation-name: paymentConfettiFall;
+  animation-duration: 1.35s;
+  animation-timing-function: ease-in;
+  animation-fill-mode: both;
+}
+
+@keyframes paymentRushWheel {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes paymentRoadCruise {
+  to { transform: translateX(-224px); }
+}
+
+@keyframes paymentCityMove {
+  to { background-position: -430px bottom; }
+}
+
+@keyframes paymentDot {
+  0%, 100% { opacity: 0.25; transform: translateY(0); }
+  50% { opacity: 1; transform: translateY(-4px); }
+}
+
+@keyframes paymentSuccessPop {
+  from { transform: scale(0.45); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+@keyframes paymentSuccessTick {
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes paymentSuccessSpinner {
+  0% { transform: rotate(0); opacity: 1; }
+  82% { transform: rotate(620deg); opacity: 1; }
+  100% { transform: rotate(720deg); opacity: 0; }
+}
+
+@keyframes paymentSuccessRingGreen {
+  to { border-color: #15803d; }
+}
+
+@keyframes paymentSuccessText {
+  from { transform: translateY(9px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes paymentConfettiFall {
+  0% { transform: translate3d(0, -10px, 0) rotate(0); opacity: 0; }
+  12% { opacity: 1; }
+  100% { transform: translate3d(18px, 310px, 0) rotate(520deg); opacity: 0; }
+}

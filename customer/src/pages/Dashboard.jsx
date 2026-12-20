@@ -595,7 +595,7 @@ function BookingCard({ booking: b, group, rating, onChanged, onViewReceipt, onRe
       <div className="flex flex-wrap items-center gap-2.5">
         {canPay && (
           <Link
-            to={`/?pay=${b.bookingId}`}
+            to={`/pay/${b.bookingId}`}
             className="px-4 min-h-[40px] rounded bg-taxi-amber hover:bg-taxi-amber-hover text-on-taxi-amber font-semibold text-label-md inline-flex items-center gap-1.5 transition-colors"
           >
             <Icon name="payments" className="text-[17px]" />
@@ -1231,7 +1231,7 @@ function PaymentsView({ data }) {
             </div>
             {PAYABLE.includes(b.bookingStatus) && b.balanceDue > 0 && (
               <Link
-                to={`/?pay=${b.bookingId}`}
+                to={`/pay/${b.bookingId}`}
                 className="px-4 py-2 rounded bg-taxi-amber hover:bg-taxi-amber-hover text-on-taxi-amber font-semibold text-label-md shrink-0 self-start sm:self-center"
               >
                 Pay {inr(b.balanceDue)}

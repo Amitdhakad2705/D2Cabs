@@ -50,3 +50,37 @@ export function daysBetweenISO(startISO, endISO) {
 export function formatFareAmount(num) {
   return `₹${Math.round(Number(num) || 0).toLocaleString('en-IN')}`;
 }
+
+export function mapBookingToCheckoutInfo(b) {
+  const pct = b.paidAmount > 0 ? 100 : b.payPercent;
+  const payNow = pct === 100 ? b.balanceDue : Math.round((b.fare.finalAmount * pct) / 100);
+  const addonAmt = b.fare.addonAmount || 0;
+  return {
+    bookingId: b.bookingId,
+    fromDashboardPay: true,
+    serviceType: String(b.serviceType || 'outstation').toUpperCase(),
+    from: b.pickup.address,
+    to: b.drop.address,
+    tripType: b.tripType === 'round_trip' ? 'ROUND TRIP' : 'ONE WAY',
+    dateISO: String(b.journeyDate).slice(0, 10),
+    timeStr: b.journeyTime,
+    cabName: b.cabId?.name || 'Cab',
+    cabType: b.cabId?.category || 'Cab',
+    distanceKm: b.fare.distanceKm,
+    travelTimeText: '—',
+    fare: b.fare.baseFare,
+    driverAllowance: b.fare.driverAllowance,
+    gst: b.fare.gst,
+    discountAmount: b.fare.discountAmount,
+    discountPercent: b.fare.originalAmount > 0 ? Math.round((b.fare.discountAmount / b.fare.originalAmount) * 100) : 0,
+    originalPrice: b.fare.originalAmount - addonAmt,
+    offerPrice: b.fare.finalAmount - addonAmt,
+    addonAmount: addonAmt,
+    addons: b.addons || [],
+    paidPercent: pct,
+    finalAmount: payNow,
+    customerName: b.customerDetails.name,
+    customerPhone: b.customerDetails.phone,
+    customerEmail: b.customerDetails.email,
+  };
+}
