@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import Booking from '../models/Booking.js';
 import Payment from '../models/Payment.js';
 import User from '../models/User.js';
@@ -27,11 +28,16 @@ const PAYABLE_STATUSES = [
   BOOKING_STATUS.TRIP_STARTED,
 ];
 
+const DEMO_METHODS = new Set(['upi', 'card', 'netbanking', 'wallet']);
+const isDemoPaymentEnabled = () => !env.isProd && !razorpayConfigured();
+
 /* ------------------------- Customer: create order ------------------------- */
 // The amount is worked out HERE from the booking in the database.
 // Nothing the browser sends can change how much is charged.
 export const createPaymentOrder = asyncHandler(async (req, res) => {
-  if (!razorpayConfigured()) throw new ApiError(503, 'Online payment is not available right now. Please contact support.');
+  if (!razorpayConfigured() && !isDemoPaymentEnabled()) {
+    throw new ApiError(503, 'Online payment is not available right now. Please contact support.');
+  }
   const ref = req.body?.bookingId;
   if (!isString(ref)) throw new ApiError(400, 'bookingId is required.');
 
@@ -52,6 +58,27 @@ export const createPaymentOrder = asyncHandler(async (req, res) => {
   } else {
     if (booking.paidAmount > 0) throw new ApiError(409, 'The advance is already paid. Please pay the remaining amount.');
     amount = Math.min(remaining, Math.round((total * percent) / 100));
+  }
+
+  if (isDemoPaymentEnabled()) {
+    const demoOrderId = `order_demo_${crypto.randomBytes(6).toString('hex')}`;
+    const payment = await Payment.create({
+      bookingId: booking._id,
+      customerId: req.user._id,
+      amount,
+      status: PAYMENT_STATUS.PENDING,
+      razorpayOrderId: demoOrderId,
+      note: 'Local development demo payment',
+    });
+    return res.json({
+      success: true,
+      demoMode: true,
+      orderId: demoOrderId,
+      amount: amount * 100,
+      currency: 'INR',
+      paymentId: payment._id,
+      bookingId: booking.bookingId,
+    });
   }
 
   const order = await createOrder({
@@ -158,6 +185,49 @@ export const verifyPayment = asyncHandler(async (req, res) => {
   });
 });
 
+/* ---------------- Customer: local development demo completion ---------------- */
+export const demoCompletePayment = asyncHandler(async (req, res) => {
+  if (!isDemoPaymentEnabled()) {
+    throw new ApiError(403, 'Demo payment is only available in local development when Razorpay keys are unset.');
+  }
+  const orderId = req.body?.orderId;
+  const method = isString(req.body?.method) && DEMO_METHODS.has(req.body.method) ? req.body.method : 'upi';
+  if (!isString(orderId) || !orderId.startsWith('order_demo_')) {
+    throw new ApiError(400, 'Valid demo orderId is required.');
+  }
+
+  const payment = await Payment.findOne({ razorpayOrderId: orderId, customerId: req.user._id });
+  if (!payment) throw new ApiError(404, 'Demo payment order not found.');
+
+  if (payment.status === PAYMENT_STATUS.PAID) {
+    const existingBooking = await Booking.findById(payment.bookingId).lean();
+    return res.json({
+      success: true,
+      verified: true,
+      captured: true,
+      demoMode: true,
+      paymentId: payment.razorpayPaymentId,
+      bookingId: existingBooking.bookingId,
+      amountPaidRupees: payment.amount,
+      paymentStatus: existingBooking.paymentStatus,
+    });
+  }
+
+  const demoPaymentId = `pay_demo_${crypto.randomBytes(6).toString('hex')}`;
+  const { booking } = await markCaptured(orderId, { id: demoPaymentId, method });
+  const fresh = booking || (await Booking.findById(payment.bookingId));
+  res.json({
+    success: true,
+    verified: true,
+    captured: true,
+    demoMode: true,
+    paymentId: demoPaymentId,
+    bookingId: fresh.bookingId,
+    amountPaidRupees: payment.amount,
+    paymentStatus: fresh.paymentStatus,
+  });
+});
+
 /* ------------------------------ Razorpay webhook ------------------------------ */
 // Mounted in app.js with express.raw() so the signature is checked against the exact bytes.
 export async function razorpayWebhook(req, res) {
@@ -222,7 +292,10 @@ export const adminRefund = asyncHandler(async (req, res) => {
   }
   const reason = isString(req.body?.reason) ? req.body.reason.trim().slice(0, 200) : '';
 
-  const refund = await refundPayment(payment.razorpayPaymentId, amount * 100, { reason });
+  const refund =
+    payment.razorpayPaymentId.startsWith('pay_demo_') && !env.isProd
+      ? { id: `rfnd_demo_${crypto.randomBytes(6).toString('hex')}` }
+      : await refundPayment(payment.razorpayPaymentId, amount * 100, { reason });
   payment.refund = {
     amount: alreadyRefunded + amount,
     razorpayRefundId: refund.id,

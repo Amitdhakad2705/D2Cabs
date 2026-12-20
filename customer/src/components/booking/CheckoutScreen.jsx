@@ -20,6 +20,20 @@ export default function CheckoutScreen({ bookingInfo, onBack, onConfirmed }) {
   const [busy, setBusy] = useState(false);
   const [pendingRazorpayResponse, setPendingRazorpayResponse] = useState(null);
   const [processingState, setProcessingState] = useState('idle'); // 'idle' | 'processing' | 'success'
+  const [demoPayment, setDemoPayment] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    api
+      .get('/config')
+      .then((cfg) => {
+        if (active && cfg?.demoPayment) setDemoPayment(true);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (processingState === 'idle') return undefined;
@@ -36,33 +50,44 @@ export default function CheckoutScreen({ bookingInfo, onBack, onConfirmed }) {
   const originalFare = Math.round((bookingInfo.originalPrice || totalFare - addonAmount) + addonAmount);
   const offPct = originalFare > 0 ? Math.round(((originalFare - totalFare) / originalFare) * 100) : 0;
 
-  async function verifyAndConfirmPayment(razorpayResponse) {
-    setPendingRazorpayResponse(razorpayResponse);
+  async function verifyAndConfirmPayment(gatewayResponse) {
+    setPendingRazorpayResponse(gatewayResponse);
     const startedAt = Date.now();
     setProcessingState('processing');
-    setStatus({ message: 'Payment received. Verifying it securely…', type: 'success' });
+    setStatus({
+      message: gatewayResponse.demoMode
+        ? 'Processing local demo payment…'
+        : 'Payment received. Verifying it securely…',
+      type: 'success',
+    });
 
     try {
-      const verification = await api.post('/payments/verify-payment', {
-        razorpay_payment_id: razorpayResponse.razorpay_payment_id,
-        razorpay_order_id: razorpayResponse.razorpay_order_id,
-        razorpay_signature: razorpayResponse.razorpay_signature,
-      });
+      const verification = gatewayResponse.demoMode
+        ? await api.post('/payments/demo-complete', {
+            orderId: gatewayResponse.orderId,
+            method: gatewayResponse.method,
+          })
+        : await api.post('/payments/verify-payment', {
+            razorpay_payment_id: gatewayResponse.razorpay_payment_id,
+            razorpay_order_id: gatewayResponse.razorpay_order_id,
+            razorpay_signature: gatewayResponse.razorpay_signature,
+          });
 
       if (verification.verified !== true || verification.captured !== true) {
         throw new Error(verification.message || 'Payment is not verified and captured yet. Booking is not confirmed.');
       }
 
-      const remaining = Math.max(0, 3000 - (Date.now() - startedAt));
+      const waitTargetMs = gatewayResponse.demoMode ? 1200 : 3000;
+      const remaining = Math.max(0, waitTargetMs - (Date.now() - startedAt));
       if (remaining) await new Promise((r) => setTimeout(r, remaining));
 
       const bookedAt = new Date();
       const confirmedData = {
         ...bookingInfo,
         paymentVerified: true,
-        paymentStatus: 'Verified & Captured',
-        paymentId: razorpayResponse.razorpay_payment_id,
-        orderId: razorpayResponse.razorpay_order_id,
+        paymentStatus: gatewayResponse.demoMode ? 'Demo Test Paid' : 'Verified & Captured',
+        paymentId: verification.paymentId || gatewayResponse.razorpay_payment_id,
+        orderId: gatewayResponse.orderId || gatewayResponse.razorpay_order_id,
         bookingId: verification.bookingId || bookingInfo.bookingId || '',
         bookingDate: localDateISO(bookedAt),
         bookingTime: `${String(bookedAt.getHours()).padStart(2, '0')}:${String(bookedAt.getMinutes()).padStart(2, '0')}`,
@@ -76,7 +101,7 @@ export default function CheckoutScreen({ bookingInfo, onBack, onConfirmed }) {
         setBusy(false);
         setPendingRazorpayResponse(null);
         onConfirmed(confirmedData);
-      }, 2300);
+      }, 1800);
     } catch (err) {
       setProcessingState('idle');
       setBusy(false);
@@ -104,16 +129,9 @@ export default function CheckoutScreen({ bookingInfo, onBack, onConfirmed }) {
       setStatus({ message: 'Please select a payment method first.', type: 'error' });
       return;
     }
-    if (typeof window.Razorpay !== 'function') {
-      setStatus({
-        message: 'Secure payment service could not load. Check your internet connection and try again.',
-        type: 'error',
-      });
-      return;
-    }
 
     setBusy(true);
-    setStatus({ message: 'Opening secure payment checkout…', type: '' });
+    setStatus({ message: 'Starting payment checkout…', type: '' });
 
     try {
       const order = await api.post('/payments/create-order', {
@@ -123,6 +141,21 @@ export default function CheckoutScreen({ bookingInfo, onBack, onConfirmed }) {
 
       const orderId = order.orderId || order.id;
       const orderAmount = Number(order.amount);
+
+      if (order.demoMode) {
+        setDemoPayment(true);
+        await verifyAndConfirmPayment({
+          demoMode: true,
+          orderId,
+          method: selectedMethod,
+        });
+        return;
+      }
+
+      if (typeof window.Razorpay !== 'function') {
+        throw new Error('Secure payment service could not load. Check your internet connection and try again.');
+      }
+
       const checkoutKey = order.keyId;
       if (!orderId || !(orderAmount > 0) || !checkoutKey || checkoutKey.includes('REPLACE_WITH')) {
         throw new Error('Razorpay setup is incomplete. Add the Key ID and connect the payment server.');
@@ -185,7 +218,7 @@ export default function CheckoutScreen({ bookingInfo, onBack, onConfirmed }) {
   const buttonLabel = pendingRazorpayResponse
     ? 'RETRY PAYMENT VERIFICATION'
     : selectedMethod
-      ? `PAY ${payAmountText} VIA ${METHOD_LABELS[selectedMethod] || 'RAZORPAY'}`
+      ? `${demoPayment ? 'DEMO PAY' : 'PAY'} ${payAmountText} VIA ${METHOD_LABELS[selectedMethod] || 'RAZORPAY'}`
       : 'SELECT PAYMENT METHOD';
 
   const routeLine = `${bookingInfo.from || 'Pickup'} → ${bookingInfo.to || 'Drop'}`;
@@ -200,7 +233,7 @@ export default function CheckoutScreen({ bookingInfo, onBack, onConfirmed }) {
           <div className="flex items-start justify-between gap-4 border-b border-light-border dark:border-dark-border pb-4">
             <div className="space-y-1">
               <div className="text-label-sm uppercase tracking-wider text-info dark:text-taxi-amber font-bold">
-                RAZORPAY SECURE CHECKOUT
+                {demoPayment ? 'LOCAL DEMO TEST CHECKOUT (NO REAL MONEY)' : 'RAZORPAY SECURE CHECKOUT'}
               </div>
               <h2 className="font-headline text-headline-md">Complete Your Payment</h2>
               <p className="text-body-sm text-light-muted dark:text-dark-muted">

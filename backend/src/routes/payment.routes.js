@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { createPaymentOrder, verifyPayment } from '../controllers/payment.controller.js';
+import { createPaymentOrder, demoCompletePayment, verifyPayment } from '../controllers/payment.controller.js';
 import { requireCustomer } from '../middleware/auth.js';
 import { paymentLimiter } from '../middleware/rateLimiters.js';
 
@@ -9,5 +9,6 @@ router.use(requireCustomer, paymentLimiter);
 
 router.post('/create-order', createPaymentOrder);
 router.post('/verify-payment', verifyPayment);
+router.post('/demo-complete', demoCompletePayment);
 
 export default router;

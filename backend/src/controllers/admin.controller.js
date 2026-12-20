@@ -3,6 +3,7 @@ import Feedback from '../models/Feedback.js';
 import Payment from '../models/Payment.js';
 import Setting from '../models/Setting.js';
 import User from '../models/User.js';
+import { env } from '../config/env.js';
 import { ADDONS } from '../config/pricing.js';
 import { BOOKING_STATUS, BUSINESS_TIMEZONE, PAYMENT_STATUS, PAY_PERCENT_OPTIONS, ROLES } from '../constants.js';
 import { ApiError } from '../utils/ApiError.js';
@@ -10,6 +11,7 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { escapeRegex, isPlainObject, parsePage } from '../utils/pick.js';
 import { isString } from '../utils/validators.js';
 import { parseDateOnly } from '../services/quote.service.js';
+import { razorpayConfigured } from '../services/razorpay.service.js';
 
 const istToday = () => new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
 
@@ -208,6 +210,7 @@ export const publicConfig = asyncHandler(async (_req, res) => {
     company: s.companyProfile,
     minAdvanceHours: s.minAdvanceHours,
     payOptions: PAY_PERCENT_OPTIONS,
+    demoPayment: !env.isProd && !razorpayConfigured(),
     addons: Object.entries(ADDONS).map(([key, a]) => ({ key, ...a })),
   });
 });
