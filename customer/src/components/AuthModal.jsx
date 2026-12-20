@@ -376,7 +376,7 @@ export default function AuthModal() {
                 <button
                   type="button"
                   onClick={() => setModalPanel('login')}
-                  className="text-light-muted dark:text-dark-muted hover:underline"
+                  className="text-info dark:text-taxi-amber hover:underline font-medium"
                 >
                   Already have an account? Login
                 </button>
@@ -449,7 +449,7 @@ export default function AuthModal() {
               >
                 {forgotBusy ? (otpStage ? 'Resetting…' : 'Sending…') : otpStage ? 'Reset Password' : 'Send OTP'}
               </button>
-              <div className="flex items-center justify-between text-body-sm">
+              <div className={otpStage ? 'flex items-center justify-between text-body-sm' : 'text-center text-body-sm'}>
                 <button
                   type="button"
                   onClick={() => {
@@ -458,7 +458,7 @@ export default function AuthModal() {
                     setForgotHint('');
                     setModalPanel('login');
                   }}
-                  className="text-light-muted dark:text-dark-muted hover:underline"
+                  className="text-info dark:text-taxi-amber hover:underline font-medium"
                 >
                   Back to Login
                 </button>

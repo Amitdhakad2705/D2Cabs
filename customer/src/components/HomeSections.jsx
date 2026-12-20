@@ -158,12 +158,12 @@ export default function HomeSections({ onChooseCab, onChooseService, onSelectRou
                 className="smooth-card snap-center min-w-[290px] sm:min-w-[320px] lg:min-w-0 rounded-lg bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border shadow-sm overflow-hidden flex flex-col justify-between"
               >
                 <div className="p-3 bg-light-surface-variant/60 dark:bg-dark-surface-variant/70 border-b border-light-border dark:border-dark-border">
-                  <div className="relative aspect-[16/10] rounded-md bg-white/95 dark:bg-slate-100/95 ring-1 ring-light-border dark:ring-dark-border-strong p-3.5 flex items-center justify-center overflow-hidden">
+                  <div className="relative aspect-[16/10] rounded-md bg-gradient-to-b from-slate-50 to-slate-100 dark:from-slate-300/90 dark:to-slate-400/85 ring-1 ring-light-border dark:ring-dark-border-strong p-3.5 flex items-center justify-center overflow-hidden">
                     <img
                       alt={cab.homeName}
                       decoding="async"
                       src={cab.homeImg}
-                      className="w-full h-full object-contain transition-transform duration-300 hover:scale-[1.03]"
+                      className="w-full h-full object-contain mix-blend-multiply transition-transform duration-300 hover:scale-[1.03]"
                     />
                     <div className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full bg-navy-brand/90 text-on-navy-brand text-label-sm uppercase tracking-wide">
                       {cab.homeVariant} · {cab.fuel}
@@ -522,6 +522,7 @@ export default function HomeSections({ onChooseCab, onChooseService, onSelectRou
                   >
                     <button
                       type="button"
+                      aria-expanded={isOpen}
                       onClick={() => setOpenFaqIdx(isOpen ? -1 : idx)}
                       className="w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 font-semibold text-body-md text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-variant/60 dark:hover:bg-dark-surface-variant/60 transition-colors"
                     >

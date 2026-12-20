@@ -56,7 +56,7 @@ export default function Dashboard() {
     { label: 'Completed', count: s.completedTrips, color: '#15803D', dot: 'bg-success' },
     { label: 'Confirmed', count: s.confirmedBookings, color: '#1D4ED8', dot: 'bg-info' },
     { label: 'Pending', count: s.pendingRequests, color: '#F59E0B', dot: 'bg-taxi-amber' },
-    { label: 'Cancelled / Rejected', count: s.cancelledTrips, color: '#DC2626', dot: 'bg-error' },
+    { label: 'Cancelled', title: 'Cancelled / Rejected', count: s.cancelledTrips, color: '#DC2626', dot: 'bg-error' },
   ];
   const splitSum = Math.max(1, splitParts.reduce((a, p) => a + p.count, 0));
   let offsetAcc = 0;
@@ -295,6 +295,7 @@ export default function Dashboard() {
             {splitParts.map((p) => (
               <div
                 key={p.label}
+                title={p.title || p.label}
                 className="flex items-center justify-between px-sm py-xs rounded-xs bg-light-surface-container-low dark:bg-dark-surface-container-low"
               >
                 <span className="flex items-center gap-xs text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">

@@ -62,6 +62,7 @@ export default function About() {
     <SiteLayout
       heroTitle="About Us"
       heroSubtitle="Built in Indore to bring punctual, transparent, and courteous cab travel to Madhya Pradesh."
+      heroImage="/images/about-rajwada.jpg"
       title="D2Cabs — About Us"
     >
       <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 py-12 space-y-12">

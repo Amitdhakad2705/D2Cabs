@@ -98,8 +98,8 @@ export const createBooking = asyncHandler(async (req, res) => {
 
   // 6. spam guard
   const openRequests = await Booking.countDocuments({ customerId: req.user._id, bookingStatus: BOOKING_STATUS.PENDING });
-  if (openRequests >= 5) {
-    throw new ApiError(429, 'You already have 5 booking requests waiting for approval. Please wait for them to be reviewed.');
+  if (openRequests >= 10) {
+    throw new ApiError(429, 'You already have 10 booking requests waiting for approval. Please wait for them to be reviewed.');
   }
 
   const booking = await Booking.create({

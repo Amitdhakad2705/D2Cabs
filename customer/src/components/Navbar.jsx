@@ -139,10 +139,10 @@ export default function Navbar() {
               to="/dashboard"
               aria-label="My Account"
               title={user.name || 'My Account'}
-              className="flex items-center gap-2 pl-1.5 pr-3 min-h-[44px] rounded-full border border-light-border dark:border-dark-border bg-light-surface-variant/60 dark:bg-dark-surface-variant hover:border-taxi-amber transition-colors"
+              className="flex items-center justify-center sm:justify-start sm:gap-2 w-11 h-11 sm:w-auto sm:h-auto sm:min-h-[44px] sm:pl-1.5 sm:pr-3 rounded-full border border-light-border dark:border-dark-border bg-light-surface-variant/60 dark:bg-dark-surface-variant hover:border-taxi-amber transition-colors shrink-0"
             >
-              <span className="w-7 h-7 rounded-full bg-navy-brand text-on-navy-brand dark:bg-taxi-amber dark:text-on-taxi-amber flex items-center justify-center">
-                <Icon name="person" className="text-[17px]" />
+              <span className="w-8 h-8 sm:w-7 sm:h-7 rounded-full bg-navy-brand text-on-navy-brand dark:bg-taxi-amber dark:text-on-taxi-amber flex items-center justify-center shrink-0">
+                <Icon name="person" className="text-[18px] sm:text-[17px] leading-none" />
               </span>
               <span className="hidden sm:inline text-label-lg text-light-on-surface dark:text-dark-on-surface">
                 {firstName}

@@ -668,7 +668,7 @@ export default function Home() {
                   )}
 
                   <div className="space-y-3">
-                    <div className="relative space-y-2">
+                    <div className="relative flex flex-col gap-2.5">
                       <LocationInput
                         id="fromInput"
                         inputRef={fromInputRef}
@@ -688,18 +688,16 @@ export default function Home() {
                         onToast={showToast}
                       />
 
-                      <div className="flex justify-end -my-1 relative z-10 pr-3">
-                        <button
-                          id="swapBtn"
-                          type="button"
-                          title="Swap locations"
-                          aria-label="Swap pickup and drop locations"
-                          onClick={handleSwapLocations}
-                          className="w-9 h-9 rounded-full bg-light-surface dark:bg-dark-surface border border-light-border-strong dark:border-dark-border-strong shadow-sm flex items-center justify-center hover:bg-taxi-amber-soft hover:text-on-taxi-amber-soft transition-colors"
-                        >
-                          <Icon name="swap_vert" className="text-[19px]" />
-                        </button>
-                      </div>
+                      <button
+                        id="swapBtn"
+                        type="button"
+                        title="Swap locations"
+                        aria-label="Swap pickup and drop locations"
+                        onClick={handleSwapLocations}
+                        className="absolute right-10 top-1/2 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-light-surface dark:bg-dark-surface border border-light-border-strong dark:border-dark-border-strong shadow-sm flex items-center justify-center hover:bg-taxi-amber-soft hover:text-on-taxi-amber-soft transition-colors"
+                      >
+                        <Icon name="swap_vert" className="text-[19px]" />
+                      </button>
 
                       <LocationInput
                         id="toInput"
@@ -720,7 +718,7 @@ export default function Home() {
                       />
                     </div>
 
-                    <div aria-label="Popular routes" className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+                    <div aria-label="Popular routes" className="flex flex-wrap items-center gap-1.5 py-0.5">
                       <span className="text-label-sm text-light-muted dark:text-dark-muted shrink-0">Popular:</span>
                       {POPULAR_ROUTES.map((route) => {
                         const isPicked = fromLoc.label === route.from.label && toLoc.label === route.to.label;

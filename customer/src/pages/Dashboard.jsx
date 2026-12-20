@@ -348,8 +348,8 @@ function BookingCard({ booking: b, group, rating, onChanged, onViewReceipt, onRe
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-light-border dark:border-dark-border">
         <div className="flex items-center gap-3.5 min-w-0">
           {cabImg ? (
-            <div className="w-20 h-14 rounded bg-white/95 dark:bg-slate-100/95 ring-1 ring-light-border dark:ring-dark-border-strong p-1 shrink-0 flex items-center justify-center overflow-hidden">
-              <img alt={b.cabId?.name || 'Cab'} src={cabImg} className="w-full h-full object-contain" />
+            <div className="w-20 h-14 rounded bg-gradient-to-b from-slate-50 to-slate-100 dark:from-slate-300/90 dark:to-slate-400/85 ring-1 ring-light-border dark:ring-dark-border-strong p-1 shrink-0 flex items-center justify-center overflow-hidden">
+              <img alt={b.cabId?.name || 'Cab'} src={cabImg} className="w-full h-full object-contain mix-blend-multiply" />
             </div>
           ) : (
             <div className="w-14 h-14 rounded-full bg-navy-brand text-taxi-amber font-headline font-bold flex items-center justify-center shrink-0">
@@ -373,9 +373,11 @@ function BookingCard({ booking: b, group, rating, onChanged, onViewReceipt, onRe
           <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-label-sm ${badgeToneClasses(b.bookingStatus)}`}>
             {STATUS_DISPLAY[b.bookingStatus] || b.bookingStatus}
           </span>
-          <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-label-sm ${badgeToneClasses(b.paymentStatus)}`}>
-            {paymentLabel}
-          </span>
+          {!(b.paymentStatus === 'NOT_REQUESTED' && (b.bookingStatus === 'CANCELLED' || b.bookingStatus === 'REJECTED')) && (
+            <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-label-sm ${badgeToneClasses(b.paymentStatus)}`}>
+              {paymentLabel}
+            </span>
+          )}
           {rating && (
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-taxi-amber-soft text-on-taxi-amber-soft text-label-sm tabular-nums">
               ★ {rating.rating}
@@ -876,7 +878,7 @@ function BookingsView({ firstName, addresses, data, onViewReceipt }) {
       </section>
 
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 md:pb-0">
+        <div className="flex flex-wrap items-center gap-1.5">
           {BOOKING_TABS.map((t) => {
             const isSelected = tab === t.key;
             const count = data.groups ? data.groups[t.key].length : 0;
@@ -885,7 +887,7 @@ function BookingsView({ firstName, addresses, data, onViewReceipt }) {
                 key={t.key}
                 type="button"
                 onClick={() => setTab(t.key)}
-                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded text-label-md whitespace-nowrap shrink-0 border transition-colors ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded text-label-md whitespace-nowrap shrink-0 border transition-colors ${
                   isSelected
                     ? 'bg-navy-brand dark:bg-taxi-amber border-navy-brand dark:border-taxi-amber text-on-navy-brand dark:text-on-taxi-amber'
                     : 'bg-light-surface dark:bg-dark-surface border-light-border dark:border-dark-border text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant'
@@ -1327,8 +1329,9 @@ function AccountSettings({ user, onSave, onLogout }) {
         </div>
         <form onSubmit={handleUpdate} className="space-y-4 max-w-xl">
           <div>
-            <label className="block text-label-md mb-1">Name</label>
+            <label htmlFor="accName" className="block text-label-md mb-1">Name</label>
             <input
+              id="accName"
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -1337,8 +1340,9 @@ function AccountSettings({ user, onSave, onLogout }) {
             />
           </div>
           <div>
-            <label className="block text-label-md mb-1">Email</label>
+            <label htmlFor="accEmail" className="block text-label-md mb-1">Email</label>
             <input
+              id="accEmail"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -1347,8 +1351,9 @@ function AccountSettings({ user, onSave, onLogout }) {
             />
           </div>
           <div>
-            <label className="block text-label-md mb-1">Phone Number</label>
+            <label htmlFor="accPhone" className="block text-label-md mb-1">Phone Number</label>
             <input
+              id="accPhone"
               type="tel"
               value={user.phone || ''}
               disabled
@@ -1375,8 +1380,9 @@ function AccountSettings({ user, onSave, onLogout }) {
         <h3 className="font-headline text-headline-sm">Change Password</h3>
         <form onSubmit={handlePassword} className="space-y-4 max-w-xl">
           <div>
-            <label className="block text-label-md mb-1">Current password</label>
+            <label htmlFor="accCurPassword" className="block text-label-md mb-1">Current password</label>
             <input
+              id="accCurPassword"
               type="password"
               value={cur}
               onChange={(e) => setCur(e.target.value)}
@@ -1385,8 +1391,9 @@ function AccountSettings({ user, onSave, onLogout }) {
             />
           </div>
           <div>
-            <label className="block text-label-md mb-1">New password (min 8 characters)</label>
+            <label htmlFor="accNewPassword" className="block text-label-md mb-1">New password (min 8 characters)</label>
             <input
+              id="accNewPassword"
               type="password"
               minLength={8}
               maxLength={72}
@@ -1567,50 +1574,56 @@ export default function Dashboard() {
           </aside>
 
           {/* Mobile Horizontal Pill Nav */}
-          <nav
-            aria-label="Dashboard sections"
-            role="tablist"
-            className="lg:hidden w-full flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 no-print"
-          >
-            {DASH_VIEWS.map((item) => {
-              const isActive = view === item.key;
-              const badge = item.key === 'notifications' ? unread : 0;
-              return (
-                <button
-                  key={item.key}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  onClick={() => setView(item.key)}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-label-md whitespace-nowrap shrink-0 border transition-colors ${
-                    isActive
-                      ? 'bg-taxi-amber border-taxi-amber text-on-taxi-amber'
-                      : 'bg-light-surface dark:bg-dark-surface border-light-border dark:border-dark-border text-light-on-surface dark:text-dark-on-surface'
-                  }`}
-                >
-                  <Icon name={item.icon} className="text-[17px]" />
-                  <span>{item.label}</span>
-                  {badge > 0 && (
-                    <span
-                      className={`inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-label-sm tabular-nums ${
-                        isActive ? 'bg-navy-brand text-on-navy-brand' : 'bg-taxi-amber text-on-taxi-amber'
-                      }`}
-                    >
-                      {badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-label-md whitespace-nowrap shrink-0 border border-error text-error bg-light-surface dark:bg-dark-surface"
+          <div className="lg:hidden relative w-full no-print">
+            <nav
+              aria-label="Dashboard sections"
+              role="tablist"
+              className="w-full flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 pr-8"
             >
-              <Icon name="logout" className="text-[17px]" />
-              <span>Log Out</span>
-            </button>
-          </nav>
+              {DASH_VIEWS.map((item) => {
+                const isActive = view === item.key;
+                const badge = item.key === 'notifications' ? unread : 0;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => setView(item.key)}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-label-md whitespace-nowrap shrink-0 border transition-colors ${
+                      isActive
+                        ? 'bg-taxi-amber border-taxi-amber text-on-taxi-amber'
+                        : 'bg-light-surface dark:bg-dark-surface border-light-border dark:border-dark-border text-light-on-surface dark:text-dark-on-surface'
+                    }`}
+                  >
+                    <Icon name={item.icon} className="text-[17px]" />
+                    <span>{item.label}</span>
+                    {badge > 0 && (
+                      <span
+                        className={`inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-label-sm tabular-nums ${
+                          isActive ? 'bg-navy-brand text-on-navy-brand' : 'bg-taxi-amber text-on-taxi-amber'
+                        }`}
+                      >
+                        {badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-label-md whitespace-nowrap shrink-0 border border-error text-error bg-light-surface dark:bg-dark-surface"
+              >
+                <Icon name="logout" className="text-[17px]" />
+                <span>Log Out</span>
+              </button>
+            </nav>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute right-0 top-0 bottom-1 w-10 bg-gradient-to-l from-light-background via-light-background/80 dark:from-dark-background dark:via-dark-background/80 to-transparent"
+            />
+          </div>
 
           {/* Main Content */}
           <main className="flex-1 min-w-0 w-full flex flex-col gap-6">

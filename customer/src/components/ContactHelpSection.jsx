@@ -130,7 +130,7 @@ export default function ContactHelpSection() {
                 autoComplete="tel"
                 id="askQuestionPhone"
                 inputMode="tel"
-                pattern="[0-9 +()-]{10,}"
+                pattern="[0-9 +\(\)\-]{10,}"
                 placeholder="Mobile number"
                 required
                 type="tel"
