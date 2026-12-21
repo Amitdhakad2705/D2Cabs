@@ -124,8 +124,8 @@ function CabForm({ cab, onClose, onSaved }) {
     <Modal wide title={editing ? `Edit ${cab.name}` : 'Add cab category'} onClose={onClose}>
       <form className="flex flex-col gap-md" onSubmit={save}>
         <div className="p-md rounded-sm bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex flex-col sm:flex-row gap-md items-center">
-          <div className="w-36 h-24 rounded-sm bg-gradient-to-b from-slate-50 to-slate-100 dark:from-slate-300/90 dark:to-slate-400/85 ring-1 ring-light-outline-variant dark:ring-dark-outline-variant p-2 flex items-center justify-center shrink-0 overflow-hidden">
-            <img alt={f.name || 'Cab preview'} className="w-full h-full object-contain mix-blend-multiply" src={cabPhoto(f)} />
+          <div className="w-36 h-24 rounded-sm bg-light-surface-variant dark:bg-dark-surface-variant ring-1 ring-light-outline-variant dark:ring-dark-outline-variant flex items-center justify-center shrink-0 overflow-hidden">
+            <img alt={f.name || 'Cab preview'} className="w-full h-full object-cover object-center" src={cabPhoto(f)} />
           </div>
           <div className="flex-1 w-full flex flex-col gap-sm">
             <div className="flex flex-wrap items-center gap-sm">
@@ -289,16 +289,14 @@ export default function Cabs() {
                 className="bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md shadow-sm overflow-hidden flex flex-col justify-between"
               >
                 <div>
-                  <div className="p-md bg-light-surface-variant/60 dark:bg-dark-surface-variant/70 border-b border-light-outline-variant dark:border-dark-outline-variant">
-                    <div className="relative h-44 rounded-sm bg-gradient-to-b from-slate-50 to-slate-100 dark:from-slate-300/90 dark:to-slate-400/85 ring-1 ring-light-outline-variant dark:ring-dark-outline-variant p-3 flex items-center justify-center overflow-hidden">
-                      <img alt={`${c.name} cab`} className="w-full h-full object-contain mix-blend-multiply" src={cabPhoto(c)} />
-                      <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-navy-sidebar/90 text-on-navy-sidebar text-label-sm uppercase tracking-wide">
-                        {c.category}{c.fuel ? ` · ${c.fuel}` : ''}
-                      </span>
-                      <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-success-container text-on-success-container text-label-sm tabular-nums font-semibold">
-                        ★ {c.rating || '4.8'}
-                      </span>
-                    </div>
+                  <div className="relative aspect-[16/10] w-full bg-light-surface-variant dark:bg-dark-surface-variant border-b border-light-outline-variant dark:border-dark-outline-variant overflow-hidden">
+                    <img alt={`${c.name} cab`} className="w-full h-full object-cover object-center" src={cabPhoto(c)} />
+                    <span className="absolute top-3 left-3 px-2.5 py-0.5 rounded-full bg-navy-sidebar/90 text-on-navy-sidebar text-label-sm uppercase tracking-wide shadow-sm">
+                      {c.category}{c.fuel ? ` · ${c.fuel}` : ''}
+                    </span>
+                    <span className="absolute top-3 right-3 px-2 py-0.5 rounded-full bg-success-container text-on-success-container text-label-sm tabular-nums font-semibold shadow-sm">
+                      ★ {c.rating || '4.8'}
+                    </span>
                   </div>
                   <div className="p-xl flex flex-col gap-md">
                     <div className="flex items-start justify-between gap-md">

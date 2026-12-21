@@ -349,8 +349,8 @@ function BookingCard({ booking: b, group, rating, onChanged, onViewReceipt, onRe
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-light-border dark:border-dark-border">
         <div className="flex items-center gap-3.5 min-w-0">
           {cabImg ? (
-            <div className="w-20 h-14 rounded bg-gradient-to-b from-slate-50 to-slate-100 dark:from-slate-300/90 dark:to-slate-400/85 ring-1 ring-light-border dark:ring-dark-border-strong p-1 shrink-0 flex items-center justify-center overflow-hidden">
-              <img alt={b.cabId?.name || 'Cab'} src={cabImg} className="w-full h-full object-contain mix-blend-multiply" />
+            <div className="w-24 h-16 rounded bg-light-surface-variant dark:bg-dark-surface-variant ring-1 ring-light-border dark:ring-dark-border-strong shrink-0 flex items-center justify-center overflow-hidden">
+              <img alt={b.cabId?.name || 'Cab'} src={cabImg} className="w-full h-full object-cover object-center" />
             </div>
           ) : (
             <div className="w-14 h-14 rounded-full bg-navy-brand text-taxi-amber font-headline font-bold flex items-center justify-center shrink-0">

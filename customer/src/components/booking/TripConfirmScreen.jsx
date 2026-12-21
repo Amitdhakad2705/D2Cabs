@@ -41,12 +41,12 @@ export default function TripConfirmScreen({
         <div className="rounded-lg bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border p-5 sm:p-6 shadow-sm space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
-              <div className="w-full sm:w-36 h-32 rounded-md bg-white/95 dark:bg-slate-100/95 ring-1 ring-light-border dark:ring-dark-border-strong p-2.5 flex items-center justify-center shrink-0 overflow-hidden">
+              <div className="w-full sm:w-44 h-28 rounded-md bg-light-surface-variant dark:bg-dark-surface-variant ring-1 ring-light-border dark:ring-dark-border-strong flex items-center justify-center shrink-0 overflow-hidden">
                 <img
                   alt={selectedCab.name}
                   id="confirmImg"
                   src={selectedCab.confirmImg || selectedCab.listImg}
-                  className="w-full h-full object-contain"
+                  className="w-full h-full object-cover object-center"
                 />
               </div>
               <div className="space-y-1.5">

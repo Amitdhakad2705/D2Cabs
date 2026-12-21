@@ -132,12 +132,12 @@ export default function CabResultsScreen({
                 }`}
               >
                 <div className="flex gap-4 items-center">
-                  <div className="w-28 h-24 sm:w-32 sm:h-28 rounded-md bg-gradient-to-b from-slate-50 to-slate-100 dark:from-slate-300/90 dark:to-slate-400/85 ring-1 ring-light-border dark:ring-dark-border-strong p-2 shrink-0 flex items-center justify-center overflow-hidden">
+                  <div className="w-32 h-[86px] sm:w-36 sm:h-24 rounded-md bg-light-surface-variant dark:bg-dark-surface-variant ring-1 ring-light-border dark:ring-dark-border-strong shrink-0 flex items-center justify-center overflow-hidden">
                     <img
                       alt={cab.shortName}
                       decoding="async"
                       src={cab.listImg}
-                      className="w-full h-full object-contain mix-blend-multiply"
+                      className="w-full h-full object-cover object-center"
                     />
                   </div>
                   <div className="space-y-1.5 min-w-0">

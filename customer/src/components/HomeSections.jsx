@@ -158,29 +158,27 @@ export default function HomeSections({ cabs, onChooseCab, onChooseService, onSel
                 key={cab.key}
                 className="smooth-card snap-center min-w-[290px] sm:min-w-[320px] lg:min-w-0 rounded-lg bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border shadow-sm overflow-hidden flex flex-col justify-between"
               >
-                <div className="p-3 bg-light-surface-variant/60 dark:bg-dark-surface-variant/70 border-b border-light-border dark:border-dark-border">
-                  <div className="relative aspect-[16/10] rounded-md bg-gradient-to-b from-slate-50 to-slate-100 dark:from-slate-300/90 dark:to-slate-400/85 ring-1 ring-light-border dark:ring-dark-border-strong p-3.5 flex items-center justify-center overflow-hidden">
-                    <img
-                      alt={cab.homeName}
-                      decoding="async"
-                      src={cab.homeImg}
-                      className="w-full h-full object-contain mix-blend-multiply transition-transform duration-300 hover:scale-[1.03]"
-                    />
-                    <div className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full bg-navy-brand/90 text-on-navy-brand text-label-sm uppercase tracking-wide">
-                      {cab.homeVariant} · {cab.fuel}
-                    </div>
-                    <button
-                      type="button"
-                      aria-label={saved ? `Remove ${cab.homeName} from wishlist` : `Add ${cab.homeName} to wishlist`}
-                      aria-pressed={saved}
-                      onClick={() => toggleWishlist(cab.homeName)}
-                      className={`absolute top-2.5 right-2.5 w-9 h-9 rounded-full flex items-center justify-center bg-light-surface/95 border border-light-border shadow-sm transition-transform active:scale-95 ${
-                        saved ? 'text-error' : 'text-light-muted hover:text-error'
-                      }`}
-                    >
-                      <Icon name="favorite" className="text-[18px]" />
-                    </button>
+                <div className="relative aspect-[16/10] w-full bg-light-surface-variant dark:bg-dark-surface-variant border-b border-light-border dark:border-dark-border overflow-hidden">
+                  <img
+                    alt={cab.homeName}
+                    decoding="async"
+                    src={cab.homeImg}
+                    className="w-full h-full object-cover object-center transition-transform duration-300 hover:scale-[1.03]"
+                  />
+                  <div className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-navy-brand/90 text-on-navy-brand text-label-sm uppercase tracking-wide shadow-sm">
+                    {cab.homeVariant} · {cab.fuel}
                   </div>
+                  <button
+                    type="button"
+                    aria-label={saved ? `Remove ${cab.homeName} from wishlist` : `Add ${cab.homeName} to wishlist`}
+                    aria-pressed={saved}
+                    onClick={() => toggleWishlist(cab.homeName)}
+                    className={`absolute top-3 right-3 w-9 h-9 rounded-full flex items-center justify-center bg-light-surface/95 border border-light-border shadow-sm transition-transform active:scale-95 ${
+                      saved ? 'text-error' : 'text-light-muted hover:text-error'
+                    }`}
+                  >
+                    <Icon name="favorite" className="text-[18px]" />
+                  </button>
                 </div>
 
                 <div className="p-5 space-y-4 flex-1 flex flex-col justify-between">
