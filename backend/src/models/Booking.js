@@ -74,7 +74,7 @@ const bookingSchema = new mongoose.Schema(
       specialInstructions: String,
     },
 
-    payPercent: { type: Number, enum: [25, 100], default: 25 }, // customer's chosen advance
+    payPercent: { type: Number, min: 10, max: 100, default: 25 }, // customer's chosen advance
     paidAmount: { type: Number, default: 0 }, // total rupees received so far (online + cash)
     paymentStatus: {
       type: String,

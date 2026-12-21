@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { cabs } from '../scripts/cabData.js';
-import { calculateBreakdown, engineKey, tripDays } from '../src/services/fare.service.js';
+import { calculateBreakdown, engineKey, rulesFromSettings, tripDays } from '../src/services/fare.service.js';
 
 /* ---- reference: formulas copied from the old frontend ---- */
 const RULES = { gstRate: 0.05, roundTripMinBillableKm: 250, roundTripDriverAllowancePerDay: 300, originalPriceMarkup: 1.22 };
@@ -90,4 +90,23 @@ test('bad input is rejected', () => {
   assert.throws(() => calculateBreakdown(dzire, { serviceType: 'local', tripType: 'one_way', distanceKm: NaN }));
   assert.throws(() => calculateBreakdown(dzire, { serviceType: 'space', tripType: 'one_way', distanceKm: 10 }));
   assert.equal(engineKey('outstation', 'round_trip'), 'outstation-roundtrip');
+});
+
+test('custom pricing rules from Settings override GST, round-trip rules, and markup', () => {
+  const dzire = cabs.find((c) => c.key === 'dzire');
+  const rules = rulesFromSettings({
+    pricingRules: {
+      gstPercent: 12,
+      roundTripMinBillableKm: 300,
+      roundTripDriverAllowancePerDay: 400,
+      originalPriceMarkupPercent: 25,
+    },
+  });
+  const rt = calculateBreakdown(dzire, { serviceType: 'outstation', tripType: 'round_trip', distanceKm: 100, days: 2 }, rules);
+  assert.equal(rt.billableKm, 300);
+  assert.equal(rt.fare, 300 * 14); // 4200
+  assert.equal(rt.driverAllowance, 800); // 400 * 2
+  assert.equal(rt.gst, Math.round(4200 * 0.12)); // 504
+  assert.equal(rt.finalAmount, 4200 + 800 + 504); // 5504
+  assert.equal(rt.originalAmount, Math.round(5504 * 1.25));
 });

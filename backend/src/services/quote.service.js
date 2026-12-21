@@ -52,6 +52,6 @@ export async function resolveTrip(input) {
   return { serviceType, tripType, distanceKm, durationMin, days, from, to };
 }
 
-export function priceForCab(cab, trip) {
-  return calculateBreakdown(cab, trip);
+export function priceForCab(cab, trip, rules = null) {
+  return calculateBreakdown(cab, trip, rules);
 }

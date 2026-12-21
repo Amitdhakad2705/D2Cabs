@@ -8,7 +8,7 @@ import { sendMail } from './mailer.service.js';
 export async function notifyCustomer({ user, type, title, message, booking }) {
   try {
     await Notification.create({ userId: user._id, type, title, message, bookingId: booking?._id });
-    if (user.email) {
+    if (user.email && !String(user.email).endsWith('@d2cabs.local')) {
       await sendMail({ to: user.email, subject: `D2Cabs: ${title}`, text: `${message}\n\n- D2Cabs` });
     }
   } catch (err) {

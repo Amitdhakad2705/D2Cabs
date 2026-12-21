@@ -13,6 +13,7 @@ import {
 import {
   adminApprove,
   adminAssignDriver,
+  adminCreateBooking,
   adminGetBooking,
   adminListBookings,
   adminRecordCash,
@@ -32,6 +33,7 @@ router.get('/dashboard', dashboard);
 router.get('/reports', reports);
 
 router.get('/bookings', adminListBookings);
+router.post('/bookings', adminCreateBooking);
 router.get('/bookings/:id', adminGetBooking);
 router.post('/bookings/:id/approve', adminApprove);
 router.post('/bookings/:id/reject', adminReject);

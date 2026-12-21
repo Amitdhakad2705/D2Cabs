@@ -24,17 +24,34 @@ export function tripDays(journeyDate, returnDate) {
   return Math.max(1, diff + 1);
 }
 
+export function rulesFromSettings(settings) {
+  const p = settings?.pricingRules;
+  if (!p) return PRICING_RULES;
+  return {
+    gstRate: Number.isFinite(p.gstPercent) ? p.gstPercent / 100 : PRICING_RULES.gstRate,
+    roundTripMinBillableKm: Number.isFinite(p.roundTripMinBillableKm)
+      ? p.roundTripMinBillableKm
+      : PRICING_RULES.roundTripMinBillableKm,
+    roundTripDriverAllowancePerDay: Number.isFinite(p.roundTripDriverAllowancePerDay)
+      ? p.roundTripDriverAllowancePerDay
+      : PRICING_RULES.roundTripDriverAllowancePerDay,
+    originalPriceMarkup: Number.isFinite(p.originalPriceMarkupPercent)
+      ? 1 + p.originalPriceMarkupPercent / 100
+      : PRICING_RULES.originalPriceMarkup,
+  };
+}
+
 /**
  * cab: object with .pricing  (a Cab document / lean object)
  * returns whole-rupee amounts. finalAmount = fare + driverAllowance + gst.
  */
-export function calculateBreakdown(cab, { serviceType, tripType, distanceKm, days = 1 }) {
+export function calculateBreakdown(cab, { serviceType, tripType, distanceKm, days = 1 }, rulesOverride = null) {
   const key = engineKey(serviceType, tripType);
   const plan = cab && cab.pricing;
   if (!key || !plan) throw new ApiError(400, 'Invalid trip or cab pricing.');
   if (!Number.isFinite(distanceKm) || distanceKm <= 0) throw new ApiError(400, 'Invalid distance.');
 
-  const rules = PRICING_RULES;
+  const rules = rulesOverride ? { ...PRICING_RULES, ...rulesOverride } : PRICING_RULES;
   let fare;
   let driverAllowance = 0;
   let billableKm = distanceKm;

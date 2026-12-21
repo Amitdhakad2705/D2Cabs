@@ -1,3 +1,5 @@
+import crypto from 'node:crypto';
+import bcrypt from 'bcryptjs';
 import Booking from '../models/Booking.js';
 import Cab from '../models/Cab.js';
 import Driver from '../models/Driver.js';
@@ -14,7 +16,9 @@ import {
   DASHBOARD_GROUPS,
   PAYMENT_STATUS,
   PAY_PERCENT_OPTIONS,
+  ROLES,
   SERVICE_TYPES,
+  TRIP_TYPES,
 } from '../constants.js';
 import { ApiError } from '../utils/ApiError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
@@ -28,6 +32,7 @@ import {
   idFilter,
 } from '../services/booking.service.js';
 import { notifyAdmin, notifyCustomer } from '../services/notify.service.js';
+import { rulesFromSettings, tripDays } from '../services/fare.service.js';
 import { parseDateOnly, priceForCab, resolveTrip } from '../services/quote.service.js';
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -90,7 +95,7 @@ export const createBooking = asyncHandler(async (req, res) => {
     // travel time + 2 hours buffer
     endAt = new Date(startAt.getTime() + trip.durationMin * 60000 + 2 * 3600 * 1000);
   }
-  const breakdown = priceForCab(cab, trip);
+  const breakdown = priceForCab(cab, trip, rulesFromSettings(settings));
 
   // 5. add-ons (prices come from the server, not the browser)
   const addons = Array.isArray(b.addons) ? [...new Set(b.addons)] : [];
@@ -135,7 +140,7 @@ export const createBooking = asyncHandler(async (req, res) => {
       email,
       gender: isString(cd.gender) ? cd.gender.slice(0, 20) : '',
     },
-    payPercent: PAY_PERCENT_OPTIONS.includes(b.payPercent) ? b.payPercent : 25,
+    payPercent: [settings.advancePercent ?? 25, 100].includes(b.payPercent) ? b.payPercent : settings.advancePercent ?? 25,
     customerNote: isString(b.customerNote) ? b.customerNote.trim().slice(0, 500) : '',
     statusHistory: [{ status: BOOKING_STATUS.PENDING, by: req.user._id, note: 'Booking requested' }],
   });
@@ -272,6 +277,224 @@ export const adminGetBooking = asyncHandler(async (req, res) => {
     Feedback.findOne({ bookingId: booking._id }).lean(),
   ]);
   res.json({ success: true, booking, payments, feedback });
+});
+
+/* ----------------------- Admin: manual / phone booking ----------------------- */
+export const adminCreateBooking = asyncHandler(async (req, res) => {
+  const b = req.body;
+  if (!isPlainObject(b)) throw new ApiError(400, 'Invalid request body.');
+
+  // 1. Cab
+  let cab = null;
+  if (isString(b.cabId) && b.cabId) cab = await Cab.findById(b.cabId).lean();
+  else if (isString(b.cabKey) && b.cabKey) cab = await Cab.findOne({ key: b.cabKey.toLowerCase() }).lean();
+  if (!cab) throw new ApiError(400, 'Please choose a cab.');
+
+  // 2. Customer lookup or walk-in customer creation
+  const cd = b.customerDetails;
+  const phone = normalizePhone(cd?.phone);
+  const rawEmail = isString(cd?.email) ? cd.email.trim() : '';
+  const email = rawEmail ? normalizeEmail(rawEmail) : '';
+  if (!validateName(cd?.name)) throw new ApiError(400, 'Please enter customer name (2-80 characters).');
+  if (!phone) throw new ApiError(400, 'Please enter a valid 10-digit mobile number.');
+  if (rawEmail && !email) throw new ApiError(400, 'Please enter a valid email address.');
+
+  let customer = await User.findOne({ phone });
+  if (!customer && email) {
+    const emailOwner = await User.findOne({ email });
+    if (emailOwner) {
+      throw new ApiError(409, 'A customer with this email already exists with a different mobile number.');
+    }
+  }
+  if (!customer) {
+    const passwordHash = await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 10);
+    customer = await User.create({
+      name: cd.name.trim(),
+      phone,
+      email: email || `walkin.${phone}@d2cabs.local`,
+      passwordHash,
+      role: ROLES.CUSTOMER,
+    });
+  }
+
+  // 3. Date & time (IST)
+  const jDate = parseDateOnly(b.journeyDate, 'journeyDate');
+  if (!isString(b.journeyTime) || !TIME_RE.test(b.journeyTime)) {
+    throw new ApiError(400, 'journeyTime must be HH:mm.');
+  }
+  const startAt = new Date(`${b.journeyDate}T${b.journeyTime}:00${BUSINESS_UTC_OFFSET}`);
+
+  // 4. Route & fare (auto from coordinates, OR explicit serviceType + distanceKm)
+  const pickupAddress = placeAddress(b.pickup, 'pickup');
+  const dropAddress = placeAddress(b.drop, 'drop');
+  const hasCoords =
+    Number.isFinite(Number(b.pickup?.latitude)) &&
+    Number.isFinite(Number(b.pickup?.longitude)) &&
+    Number.isFinite(Number(b.drop?.latitude)) &&
+    Number.isFinite(Number(b.drop?.longitude));
+
+  const manualDistance = b.distanceKm !== undefined && b.distanceKm !== '' && b.distanceKm !== null ? Number(b.distanceKm) : null;
+  let trip;
+  if (hasCoords && (!Number.isFinite(manualDistance) || manualDistance <= 0)) {
+    trip = await resolveTrip({
+      pickup: { latitude: Number(b.pickup.latitude), longitude: Number(b.pickup.longitude) },
+      drop: { latitude: Number(b.drop.latitude), longitude: Number(b.drop.longitude) },
+      tripType: b.tripType || 'one_way',
+      journeyDate: b.journeyDate,
+      returnDate: b.returnDate,
+    });
+  } else {
+    const serviceType = SERVICE_TYPES.includes(b.serviceType) ? b.serviceType : 'outstation';
+    const rawTripType = TRIP_TYPES.includes(b.tripType) ? b.tripType : 'one_way';
+    const tripType = serviceType === 'outstation' ? rawTripType : 'one_way';
+    if (!Number.isFinite(manualDistance) || manualDistance <= 0 || manualDistance > 5000) {
+      throw new ApiError(400, 'Select pickup & drop suggestions or enter a distance (1 to 5000 km).');
+    }
+    let days = 1;
+    if (tripType === 'round_trip' && b.returnDate) {
+      const rDate = parseDateOnly(b.returnDate, 'returnDate');
+      if (rDate < jDate) throw new ApiError(400, 'returnDate cannot be before journeyDate.');
+      days = tripDays(jDate, rDate);
+      if (days > 60) throw new ApiError(400, 'Round trips longer than 60 days are not supported.');
+    }
+    trip = {
+      serviceType,
+      tripType,
+      distanceKm: manualDistance,
+      durationMin: Math.max(30, Math.round((manualDistance / 45) * 60)),
+      days,
+      from: hasCoords
+        ? { latitude: Number(b.pickup.latitude), longitude: Number(b.pickup.longitude) }
+        : { latitude: undefined, longitude: undefined },
+      to: hasCoords
+        ? { latitude: Number(b.drop.latitude), longitude: Number(b.drop.longitude) }
+        : { latitude: undefined, longitude: undefined },
+    };
+  }
+
+  let endAt;
+  let returnDate;
+  let returnTime;
+  if (trip.tripType === 'round_trip') {
+    if (!b.returnDate || !isString(b.returnTime) || !TIME_RE.test(b.returnTime)) {
+      throw new ApiError(400, 'Round trips need returnDate (YYYY-MM-DD) and returnTime (HH:mm).');
+    }
+    endAt = new Date(`${b.returnDate}T${b.returnTime}:00${BUSINESS_UTC_OFFSET}`);
+    if (endAt <= startAt) throw new ApiError(400, 'Return must be after the pickup time.');
+    returnDate = parseDateOnly(b.returnDate, 'returnDate');
+    returnTime = b.returnTime;
+  } else {
+    endAt = new Date(startAt.getTime() + trip.durationMin * 60000 + 2 * 3600 * 1000);
+  }
+
+  const settings = await Setting.getMain();
+  const breakdown = priceForCab(cab, trip, rulesFromSettings(settings));
+
+  const addons = Array.isArray(b.addons) ? [...new Set(b.addons)] : [];
+  if (!addons.every((k) => isString(k) && Object.hasOwn(ADDONS, k))) throw new ApiError(400, 'Unknown add-on.');
+  const addonAmount = addons.reduce((sum, k) => sum + ADDONS[k].price, 0);
+
+  let finalAmount = breakdown.finalAmount + addonAmount;
+  let originalAmount = breakdown.originalAmount + addonAmount;
+  let discountAmount = breakdown.discountAmount;
+  if (b.customFare !== undefined && b.customFare !== '' && b.customFare !== null) {
+    const custom = Number(b.customFare);
+    if (!Number.isFinite(custom) || custom < 1 || custom > 500000) {
+      throw new ApiError(400, 'Custom fare must be between Rs 1 and Rs 5,00,000.');
+    }
+    finalAmount = Math.round(custom);
+    originalAmount = Math.max(originalAmount, finalAmount);
+    discountAmount = Math.max(0, originalAmount - finalAmount);
+  }
+
+  const paidNowRaw = b.paidNow !== undefined && b.paidNow !== '' && b.paidNow !== null ? Number(b.paidNow) : 0;
+  if (!Number.isFinite(paidNowRaw) || paidNowRaw < 0 || paidNowRaw > finalAmount) {
+    throw new ApiError(400, `Advance paid must be between 0 and ${finalAmount}.`);
+  }
+  const paidAmount = Math.round(paidNowRaw);
+
+  let initialStatus = b.initialStatus === BOOKING_STATUS.PENDING ? BOOKING_STATUS.PENDING : BOOKING_STATUS.CONFIRMED;
+  if (paidAmount > 0 && initialStatus === BOOKING_STATUS.PENDING) {
+    initialStatus = BOOKING_STATUS.CONFIRMED;
+  }
+
+  let paymentStatus = PAYMENT_STATUS.NOT_REQUESTED;
+  if (paidAmount >= finalAmount && finalAmount > 0) paymentStatus = PAYMENT_STATUS.PAID;
+  else if (paidAmount > 0) paymentStatus = PAYMENT_STATUS.PARTIALLY_PAID;
+  else if (initialStatus === BOOKING_STATUS.CONFIRMED) paymentStatus = PAYMENT_STATUS.PENDING;
+
+  const payPercent = [settings.advancePercent ?? 25, 100].includes(Number(b.payPercent))
+    ? Number(b.payPercent)
+    : settings.advancePercent ?? 25;
+
+  const statusHistory = [{ status: BOOKING_STATUS.PENDING, by: req.user._id, note: 'Manual booking created by admin' }];
+  if (initialStatus === BOOKING_STATUS.CONFIRMED) {
+    statusHistory.push({ status: BOOKING_STATUS.CONFIRMED, by: req.user._id, note: 'Confirmed on creation by admin' });
+  }
+
+  const booking = await Booking.create({
+    customerId: customer._id,
+    serviceType: trip.serviceType,
+    tripType: trip.tripType,
+    pickup: { address: pickupAddress, latitude: trip.from.latitude, longitude: trip.from.longitude },
+    drop: { address: dropAddress, latitude: trip.to.latitude, longitude: trip.to.longitude },
+    journeyDate: jDate,
+    journeyTime: b.journeyTime,
+    returnDate,
+    returnTime,
+    startAt,
+    endAt,
+    cabId: cab._id,
+    fare: {
+      distanceKm: Math.round(trip.distanceKm * 10) / 10,
+      billableKm: breakdown.billableKm,
+      days: trip.days,
+      baseFare: breakdown.fare,
+      driverAllowance: breakdown.driverAllowance,
+      addonAmount,
+      gst: breakdown.gst,
+      originalAmount,
+      discountAmount,
+      finalAmount,
+    },
+    addons,
+    customerDetails: {
+      name: cd.name.trim(),
+      phone,
+      email: email || customer.email,
+      gender: isString(cd.gender) ? cd.gender.slice(0, 20) : '',
+    },
+    payPercent,
+    paidAmount,
+    paymentStatus,
+    bookingStatus: initialStatus,
+    adminNote: isString(b.adminNote) ? b.adminNote.trim().slice(0, 1000) : '',
+    customerNote: isString(b.customerNote) ? b.customerNote.trim().slice(0, 500) : '',
+    statusHistory,
+  });
+
+  if (paidAmount > 0) {
+    await Payment.create({
+      bookingId: booking._id,
+      customerId: customer._id,
+      amount: paidAmount,
+      status: PAYMENT_STATUS.PAID,
+      method: 'cash',
+      note: 'Upfront cash/UPI collected on manual booking',
+      paidAt: new Date(),
+      recordedBy: req.user._id,
+    });
+  }
+
+  await notifyCustomer({
+    user: customer,
+    type: initialStatus === BOOKING_STATUS.CONFIRMED ? 'BOOKING_CONFIRMED' : 'BOOKING_REQUEST_RECEIVED',
+    title: initialStatus === BOOKING_STATUS.CONFIRMED ? 'Booking confirmed' : 'Booking request received',
+    message: `Your D2Cabs booking ${booking.bookingId} (${booking.pickup.address} to ${booking.drop.address}) on ${b.journeyDate} ${b.journeyTime} has been created. Fare ${money(finalAmount)}.`,
+    booking,
+  });
+
+  res.status(201).json({ success: true, booking });
 });
 
 async function loadBooking(req) {

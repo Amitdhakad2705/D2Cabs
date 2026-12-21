@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import Booking from '../models/Booking.js';
 import Cab from '../models/Cab.js';
 import Driver from '../models/Driver.js';
@@ -67,17 +68,30 @@ export const listDrivers = asyncHandler(async (req, res) => {
   const filter = {};
   if (isString(req.query.q) && req.query.q.trim()) {
     const rx = new RegExp(escapeRegex(req.query.q.trim().slice(0, 50)), 'i');
-    filter.$or = [{ name: rx }, { phone: rx }, { vehicleNumber: rx }];
+    filter.$or = [{ name: rx }, { phone: rx }, { vehicleNumber: rx }, { vehicleName: rx }];
   }
   if (req.query.active === 'true' || req.query.active === 'false') filter.active = req.query.active === 'true';
   if (STATUSES.includes(req.query.status)) filter.status = req.query.status;
+  if (isString(req.query.cabId) && mongoose.isValidObjectId(req.query.cabId)) {
+    filter.cabId = req.query.cabId;
+  }
 
   const { page, limit, skip } = parsePage(req.query);
-  const [drivers, total] = await Promise.all([
+  const [drivers, total, allDrivers] = await Promise.all([
     Driver.find(filter).sort({ name: 1 }).skip(skip).limit(limit).populate('cabId', 'key name').select('-__v').lean(),
     Driver.countDocuments(filter),
+    Driver.find().select('active status').lean(),
   ]);
-  res.json({ success: true, drivers, total, page, pages: Math.ceil(total / limit) || 1 });
+
+  const summary = { total: allDrivers.length, available: 0, onTrip: 0, offDuty: 0, disabled: 0 };
+  for (const d of allDrivers) {
+    if (!d.active) summary.disabled += 1;
+    else if (d.status === 'AVAILABLE') summary.available += 1;
+    else if (d.status === 'ON_TRIP') summary.onTrip += 1;
+    else if (d.status === 'OFF_DUTY') summary.offDuty += 1;
+  }
+
+  res.json({ success: true, drivers, total, page, pages: Math.ceil(total / limit) || 1, summary });
 });
 
 export const getDriver = asyncHandler(async (req, res) => {

@@ -16,6 +16,7 @@ export default function PaymentDetailsScreen({
   setCustomerNote,
   addons,
   onToggleAddon,
+  advancePercent = 25,
   payPercent,
   onChangePayPercent,
   submitting,
@@ -208,15 +209,19 @@ export default function PaymentDetailsScreen({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {[
                   {
-                    pct: 25,
-                    title: 'Pay 25% Advance',
-                    sub: `Pay ${formatFareAmount(Math.round(totalWithAddons * 0.25))} now, rest to driver`,
+                    pct: advancePercent,
+                    title: `Pay ${advancePercent}% Advance`,
+                    sub: `Pay ${formatFareAmount(Math.round((totalWithAddons * advancePercent) / 100))} now, rest to driver`,
                   },
-                  {
-                    pct: 100,
-                    title: 'Pay 100% Full',
-                    sub: `Pay ${formatFareAmount(totalWithAddons)} now, cashless ride`,
-                  },
+                  ...(advancePercent < 100
+                    ? [
+                        {
+                          pct: 100,
+                          title: 'Pay 100% Full',
+                          sub: `Pay ${formatFareAmount(totalWithAddons)} now, cashless ride`,
+                        },
+                      ]
+                    : []),
                 ].map((opt) => (
                   <button
                     key={opt.pct}

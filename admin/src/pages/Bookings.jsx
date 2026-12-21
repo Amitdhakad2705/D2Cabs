@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, qs } from '../api';
+import ManualBookingModal from '../components/ManualBookingModal';
 import {
   Badge,
   ErrorText,
@@ -92,6 +93,7 @@ export default function Bookings() {
   const [actionBusyId, setActionBusyId] = useState('');
   const [actionErr, setActionErr] = useState('');
   const [rejectTarget, setRejectTarget] = useState(null);
+  const [showCreate, setShowCreate] = useState(false);
 
   useEffect(() => {
     setQ(urlQ);
@@ -295,7 +297,7 @@ export default function Bookings() {
             </select>
           </div>
 
-          <div className="flex items-center gap-md shrink-0">
+          <div className="flex items-center gap-sm shrink-0">
             {data && (
               <span className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
                 Showing {data.bookings.length} of {data.total}
@@ -309,6 +311,14 @@ export default function Bookings() {
             >
               <Icon name="download" className="text-[17px]" />
               <span>Export CSV</span>
+            </button>
+            <button
+              className="inline-flex items-center gap-xs px-md py-sm rounded-sm bg-taxi-amber hover:bg-taxi-amber-hover text-on-taxi-amber text-label-md font-semibold"
+              type="button"
+              onClick={() => setShowCreate(true)}
+            >
+              <Icon name="add" className="text-[17px]" />
+              <span>New booking</span>
             </button>
           </div>
         </div>
@@ -465,6 +475,16 @@ export default function Bookings() {
           onDone={() => {
             setRejectTarget(null);
             reload();
+          }}
+        />
+      )}
+      {showCreate && (
+        <ManualBookingModal
+          onClose={() => setShowCreate(false)}
+          onCreated={(created) => {
+            setShowCreate(false);
+            reload();
+            if (created?._id) navigate(`/bookings/${created._id}`);
           }}
         />
       )}

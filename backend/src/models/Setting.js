@@ -12,6 +12,14 @@ const settingSchema = new mongoose.Schema(
     },
     // Customers must book at least this many hours before pickup time.
     minAdvanceHours: { type: Number, default: 1, min: 0, max: 168 },
+    // Configurable fare & advance payment rules (edited from Admin Settings).
+    pricingRules: {
+      gstPercent: { type: Number, default: 5, min: 0, max: 28 },
+      roundTripMinBillableKm: { type: Number, default: 250, min: 50, max: 1000 },
+      roundTripDriverAllowancePerDay: { type: Number, default: 300, min: 0, max: 5000 },
+      originalPriceMarkupPercent: { type: Number, default: 22, min: 0, max: 100 },
+    },
+    advancePercent: { type: Number, default: 25, min: 10, max: 100 },
   },
   { timestamps: true }
 );

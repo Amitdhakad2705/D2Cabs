@@ -198,6 +198,46 @@ export const updateSettings = asyncHandler(async (req, res) => {
     }
     settings.minAdvanceHours = b.minAdvanceHours;
   }
+  if (b.advancePercent !== undefined) {
+    if (!Number.isInteger(b.advancePercent) || b.advancePercent < 10 || b.advancePercent > 100) {
+      throw new ApiError(400, 'advancePercent must be a whole number from 10 to 100.');
+    }
+    settings.advancePercent = b.advancePercent;
+  }
+  if (b.pricingRules !== undefined) {
+    if (!isPlainObject(b.pricingRules)) throw new ApiError(400, 'pricingRules must be an object.');
+    if (!settings.pricingRules) settings.pricingRules = {};
+    const pr = b.pricingRules;
+    if (pr.gstPercent !== undefined) {
+      if (typeof pr.gstPercent !== 'number' || !Number.isFinite(pr.gstPercent) || pr.gstPercent < 0 || pr.gstPercent > 28) {
+        throw new ApiError(400, 'gstPercent must be between 0 and 28.');
+      }
+      settings.pricingRules.gstPercent = Math.round(pr.gstPercent * 100) / 100;
+    }
+    if (pr.roundTripMinBillableKm !== undefined) {
+      if (!Number.isInteger(pr.roundTripMinBillableKm) || pr.roundTripMinBillableKm < 50 || pr.roundTripMinBillableKm > 1000) {
+        throw new ApiError(400, 'roundTripMinBillableKm must be an integer from 50 to 1000.');
+      }
+      settings.pricingRules.roundTripMinBillableKm = pr.roundTripMinBillableKm;
+    }
+    if (pr.roundTripDriverAllowancePerDay !== undefined) {
+      if (!Number.isInteger(pr.roundTripDriverAllowancePerDay) || pr.roundTripDriverAllowancePerDay < 0 || pr.roundTripDriverAllowancePerDay > 5000) {
+        throw new ApiError(400, 'roundTripDriverAllowancePerDay must be an integer from 0 to 5000.');
+      }
+      settings.pricingRules.roundTripDriverAllowancePerDay = pr.roundTripDriverAllowancePerDay;
+    }
+    if (pr.originalPriceMarkupPercent !== undefined) {
+      if (
+        typeof pr.originalPriceMarkupPercent !== 'number' ||
+        !Number.isFinite(pr.originalPriceMarkupPercent) ||
+        pr.originalPriceMarkupPercent < 0 ||
+        pr.originalPriceMarkupPercent > 100
+      ) {
+        throw new ApiError(400, 'originalPriceMarkupPercent must be between 0 and 100.');
+      }
+      settings.pricingRules.originalPriceMarkupPercent = Math.round(pr.originalPriceMarkupPercent * 100) / 100;
+    }
+  }
   await settings.save();
   res.json({ success: true, settings });
 });
@@ -205,11 +245,15 @@ export const updateSettings = asyncHandler(async (req, res) => {
 // Public: what the website needs to show (company details, add-ons, pay options).
 export const publicConfig = asyncHandler(async (_req, res) => {
   const s = await Setting.getMain();
+  const adv = s.advancePercent ?? 25;
+  const payOptions = [...new Set([adv, 100])].sort((a, b) => a - b);
   res.json({
     success: true,
     company: s.companyProfile,
     minAdvanceHours: s.minAdvanceHours,
-    payOptions: PAY_PERCENT_OPTIONS,
+    advancePercent: adv,
+    pricingRules: s.pricingRules,
+    payOptions,
     demoPayment: !env.isProd && !razorpayConfigured(),
     addons: Object.entries(ADDONS).map(([key, a]) => ({ key, ...a })),
   });

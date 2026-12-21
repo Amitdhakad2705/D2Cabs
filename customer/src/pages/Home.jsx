@@ -72,6 +72,7 @@ export default function Home() {
   const [quoteData, setQuoteData] = useState(null);
   const [selectedCabKey, setSelectedCabKey] = useState('wagonr');
   const [addons, setAddons] = useState([]);
+  const [advancePercent, setAdvancePercent] = useState(25);
   const [payPercent, setPayPercent] = useState(25);
   const [customer, setCustomer] = useState({ name: '', phone: '', email: '', gender: 'male' });
   const [customerNote, setCustomerNote] = useState('');
@@ -130,6 +131,16 @@ export default function Home() {
           });
           return next;
         });
+      })
+      .catch(() => {});
+    api
+      .get('/config')
+      .then((cfg) => {
+        const adv = Number(cfg?.advancePercent);
+        if (Number.isFinite(adv) && adv >= 10 && adv <= 100) {
+          setAdvancePercent(adv);
+          setPayPercent((prev) => (prev === 25 ? adv : prev));
+        }
       })
       .catch(() => {});
   }, []);
@@ -867,6 +878,7 @@ export default function Home() {
           custError={custError}
           customer={customer}
           customerNote={customerNote}
+          advancePercent={advancePercent}
           fareBreakdown={paymentBreakdown}
           payPercent={payPercent}
           perKmRate={perKmRate}

@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import Booking from '../models/Booking.js';
 import Payment from '../models/Payment.js';
+import Setting from '../models/Setting.js';
 import User from '../models/User.js';
 import { env } from '../config/env.js';
 import { BOOKING_STATUS, PAYMENT_STATUS, PAY_PERCENT_OPTIONS } from '../constants.js';
@@ -51,7 +52,9 @@ export const createPaymentOrder = asyncHandler(async (req, res) => {
   const remaining = total - booking.paidAmount;
   if (remaining <= 0) throw new ApiError(409, 'This booking is already fully paid.');
 
-  const percent = PAY_PERCENT_OPTIONS.includes(req.body?.payPercent) ? req.body.payPercent : booking.payPercent;
+  const settings = await Setting.getMain();
+  const allowedPercents = [settings.advancePercent ?? 25, 100];
+  const percent = allowedPercents.includes(req.body?.payPercent) ? req.body.payPercent : booking.payPercent;
   let amount;
   if (percent === 100) {
     amount = remaining;
