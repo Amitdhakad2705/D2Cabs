@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { CAB_CATALOG, matchFallbackLocations, searchLocations } from '../data/cabs';
@@ -783,21 +783,32 @@ function DashboardStats({ groups, addressCount }) {
   );
 }
 
-function BookingsView({ firstName, addresses, data, onViewReceipt }) {
-  const [tab, setTab] = useState('active');
+function BookingsView({ firstName, addresses, data, onViewReceipt, urlTab, onChangeTab }) {
+  const validTab = BOOKING_TABS.some((t) => t.key === urlTab) ? urlTab : null;
+  const [tab, setTab] = useState(validTab || 'active');
   const [search, setSearch] = useState('');
-  const pickedDefaultRef = useRef(false);
+  const pickedDefaultRef = useRef(Boolean(validTab));
   const [pickup, setPickup] = useState({ label: '', lat: null, lon: null });
   const [drop, setDrop] = useState({ label: '', lat: null, lon: null });
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (pickedDefaultRef.current || !data.groups) return;
+    if (validTab && validTab !== tab) setTab(validTab);
+  }, [validTab, tab]);
+
+  useEffect(() => {
+    if (pickedDefaultRef.current || !data.groups || validTab) return;
     pickedDefaultRef.current = true;
     if (data.groups.active.length === 0 && data.groups.upcoming.length > 0) {
       setTab('upcoming');
     }
-  }, [data.groups]);
+  }, [data.groups, validTab]);
+
+  function selectTab(nextTab) {
+    pickedDefaultRef.current = true;
+    setTab(nextTab);
+    onChangeTab?.(nextTab);
+  }
 
   const rawList = data.groups ? data.groups[tab] : [];
   const q = search.trim().toLowerCase();
@@ -886,7 +897,7 @@ function BookingsView({ firstName, addresses, data, onViewReceipt }) {
               <button
                 key={t.key}
                 type="button"
-                onClick={() => setTab(t.key)}
+                onClick={() => selectTab(t.key)}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded text-label-md whitespace-nowrap shrink-0 border transition-colors ${
                   isSelected
                     ? 'bg-navy-brand dark:bg-taxi-amber border-navy-brand dark:border-taxi-amber text-on-navy-brand dark:text-on-taxi-amber'
@@ -1441,10 +1452,33 @@ const DASH_VIEWS = [
 export default function Dashboard() {
   const { user, setUser, authReady, openAuth, logout } = useAuth();
   const navigate = useNavigate();
-  const [view, setView] = useState('bookings');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const urlView = searchParams.get('view');
+  const urlTab = searchParams.get('tab');
+  const validView = DASH_VIEWS.some((v) => v.key === urlView) ? urlView : 'bookings';
+  const [view, setView] = useState(validView);
   const [unread, setUnread] = useState(0);
   const [receiptBooking, setReceiptBooking] = useState(null);
   const bookings = useMyBookings();
+
+  useEffect(() => {
+    setView(validView);
+  }, [validView]);
+
+  function selectView(nextView) {
+    setView(nextView);
+    const next = {};
+    if (nextView && nextView !== 'bookings') next.view = nextView;
+    else if (urlTab) next.tab = urlTab;
+    setSearchParams(next);
+  }
+
+  function selectBookingTab(nextTab) {
+    const next = {};
+    if (view !== 'bookings') next.view = view;
+    if (nextTab) next.tab = nextTab;
+    setSearchParams(next);
+  }
 
   async function handleLogout() {
     await logout();
@@ -1538,7 +1572,7 @@ export default function Dashboard() {
                   <button
                     key={item.key}
                     type="button"
-                    onClick={() => setView(item.key)}
+                    onClick={() => selectView(item.key)}
                     className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded text-left text-label-lg transition-colors ${
                       isActive ? 'bg-taxi-amber text-on-taxi-amber' : 'text-on-navy-brand hover:bg-navy-hover'
                     }`}
@@ -1589,7 +1623,7 @@ export default function Dashboard() {
                     type="button"
                     role="tab"
                     aria-selected={isActive}
-                    onClick={() => setView(item.key)}
+                    onClick={() => selectView(item.key)}
                     className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-label-md whitespace-nowrap shrink-0 border transition-colors ${
                       isActive
                         ? 'bg-taxi-amber border-taxi-amber text-on-taxi-amber'
@@ -1635,6 +1669,8 @@ export default function Dashboard() {
                   addresses={user.addresses || []}
                   data={bookings}
                   firstName={firstName}
+                  urlTab={urlTab}
+                  onChangeTab={selectBookingTab}
                   onViewReceipt={setReceiptBooking}
                 />
               )}

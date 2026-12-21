@@ -28,7 +28,10 @@ export default function CheckoutScreen({ bookingInfo, onBack, onConfirmed }) {
     api
       .get('/config')
       .then((cfg) => {
-        if (active && cfg?.demoPayment) setDemoPayment(true);
+        if (active && cfg?.demoPayment) {
+          setDemoPayment(true);
+          setSelectedMethod((prev) => prev || 'upi');
+        }
       })
       .catch(() => {});
     return () => {
@@ -326,7 +329,9 @@ export default function CheckoutScreen({ bookingInfo, onBack, onConfirmed }) {
             <div>
               <h3 className="font-headline text-headline-sm">Choose Payment Method</h3>
               <p className="text-body-sm text-light-muted dark:text-dark-muted">
-                Select one method. The secure Razorpay window will open next.
+                {demoPayment
+                  ? 'Demo Mode active (no real money). Choose any method and tap Demo Pay below.'
+                  : 'Select one method. The secure Razorpay window will open next.'}
               </p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -362,7 +367,9 @@ export default function CheckoutScreen({ bookingInfo, onBack, onConfirmed }) {
           <div className="p-3 rounded bg-light-surface-variant dark:bg-dark-surface-variant flex items-center gap-2.5 text-body-sm text-light-muted dark:text-dark-muted">
             <Icon name="lock" className="text-[18px] text-success shrink-0" />
             <span>
-              Payment details are entered securely in Razorpay Checkout. Card or UPI details are never stored here.
+              {demoPayment
+                ? 'Local Demo Checkout is enabled because Razorpay keys are unset. No real money is charged.'
+                : 'Payment details are entered securely in Razorpay Checkout. Card or UPI details are never stored here.'}
             </span>
           </div>
 

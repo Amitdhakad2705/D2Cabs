@@ -1,11 +1,16 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../api';
-import { ErrorText, Icon, Loading, Pager, fmtDateTime, useFetch } from '../components/ui';
+import { api, qs } from '../api';
+import { ErrorText, Icon, Loading, Pager, downloadCsv, fmtDateTime, istDateISO, useFetch } from '../components/ui';
 
 export default function Feedback() {
   const [page, setPage] = useState(1);
-  const { data, error, loading, reload } = useFetch(() => api.get(`/admin/feedback?page=${page}`), [page]);
+  const [rating, setRating] = useState('');
+  const [visible, setVisible] = useState('');
+  const { data, error, loading, reload } = useFetch(
+    () => api.get(`/admin/feedback${qs({ page, rating, visible })}`),
+    [page, rating, visible]
+  );
   const [msg, setMsg] = useState('');
 
   async function toggle(f) {
@@ -18,11 +23,123 @@ export default function Feedback() {
     }
   }
 
+  const s = data?.summary || { total: 0, avgRating: 0, visibleCount: 0, hiddenCount: 0 };
+
   return (
     <div className="flex flex-col gap-xl">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-md">
+        <article className="bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-lg shadow-sm flex items-center justify-between gap-md">
+          <div>
+            <div className="text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Average Rating
+            </div>
+            <div className="text-headline-sm font-title font-bold tabular-nums mt-xs">
+              {s.avgRating ? `${s.avgRating} / 5` : '—'}
+            </div>
+          </div>
+          <div className="w-10 h-10 rounded-sm bg-warning-container text-taxi-amber flex items-center justify-center shrink-0">
+            <Icon fill name="star" className="text-title-lg" />
+          </div>
+        </article>
+
+        <article className="bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-lg shadow-sm flex items-center justify-between gap-md">
+          <div>
+            <div className="text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Total Reviews
+            </div>
+            <div className="text-headline-sm font-title font-bold tabular-nums mt-xs">{s.total}</div>
+          </div>
+          <div className="w-10 h-10 rounded-sm bg-info-container text-on-info-container flex items-center justify-center shrink-0">
+            <Icon name="reviews" className="text-title-lg" />
+          </div>
+        </article>
+
+        <article className="bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-lg shadow-sm flex items-center justify-between gap-md">
+          <div>
+            <div className="text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Shown / Hidden
+            </div>
+            <div className="text-headline-sm font-title font-bold tabular-nums mt-xs">
+              <span className="text-success">{s.visibleCount}</span>{' '}
+              <span className="text-body-md font-normal text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                / {s.hiddenCount} hidden
+              </span>
+            </div>
+          </div>
+          <div className="w-10 h-10 rounded-sm bg-success-container text-on-success-container flex items-center justify-center shrink-0">
+            <Icon name="visibility" className="text-title-lg" />
+          </div>
+        </article>
+      </div>
+
       <ErrorText>{error || msg}</ErrorText>
 
       <section className="bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md shadow-sm overflow-hidden">
+        <div className="p-lg border-b border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap items-center justify-between gap-md">
+          <div className="flex flex-wrap items-center gap-sm">
+            <select
+              aria-label="Filter by star rating"
+              className="w-auto min-w-[130px] py-sm px-md"
+              value={rating}
+              onChange={(e) => {
+                setRating(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">All ratings</option>
+              <option value="5">5 Stars</option>
+              <option value="4">4 Stars</option>
+              <option value="3">3 Stars</option>
+              <option value="2">2 Stars</option>
+              <option value="1">1 Star</option>
+            </select>
+
+            <select
+              aria-label="Filter by visibility"
+              className="w-auto min-w-[140px] py-sm px-md"
+              value={visible}
+              onChange={(e) => {
+                setVisible(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">All visibility</option>
+              <option value="true">Shown on site</option>
+              <option value="false">Hidden</option>
+            </select>
+          </div>
+
+          <div className="flex items-center gap-md shrink-0">
+            {data && (
+              <span className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                Showing {data.feedback.length} of {data.total}
+              </span>
+            )}
+            <button
+              className="inline-flex items-center gap-xs px-md py-sm rounded-sm border border-light-outline dark:border-dark-outline text-label-md hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant disabled:opacity-40"
+              disabled={!data?.feedback?.length}
+              type="button"
+              onClick={() =>
+                downloadCsv(
+                  `d2cabs-feedback-${istDateISO(0)}.csv`,
+                  ['Date', 'Customer', 'Booking ID', 'Rating', 'Comment', 'Visible'],
+                  data.feedback.map((f) => [
+                    fmtDateTime(f.createdAt),
+                    f.customerId?.name || '',
+                    f.bookingId?.bookingId || '',
+                    f.rating,
+                    f.comment || '',
+                    f.isVisible ? 'Shown' : 'Hidden',
+                  ])
+                )
+              }
+            >
+              <Icon name="download" className="text-[17px]" />
+              <span>Export CSV</span>
+            </button>
+          </div>
+        </div>
+
         {loading && !data ? (
           <Loading />
         ) : (
@@ -44,7 +161,7 @@ export default function Feedback() {
                     {data.feedback.length === 0 && (
                       <tr>
                         <td className="p-xl text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" colSpan={6}>
-                          No feedback yet.
+                          No feedback matches this filter.
                         </td>
                       </tr>
                     )}

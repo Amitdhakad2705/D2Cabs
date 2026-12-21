@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api';
-import { ErrorText, Icon, Loading, fmtDate, inr, useFetch } from '../components/ui';
+import ManualBookingModal from '../components/ManualBookingModal';
+import { Badge, ErrorText, Icon, Loading, fmtDate, inr, telUrl, useFetch, whatsappUrl } from '../components/ui';
 
 function buildRevenueChart(rows) {
   const slice = rows.slice(-7);
@@ -39,15 +40,34 @@ function buildBarChart(rows) {
 }
 
 export default function Dashboard() {
+  const navigate = useNavigate();
   const [period, setPeriod] = useState('daily');
-  const { data, error, loading } = useFetch(() => api.get('/admin/dashboard'));
+  const [showCreate, setShowCreate] = useState(false);
+  const [actionBusyId, setActionBusyId] = useState('');
+  const [actionErr, setActionErr] = useState('');
+  const { data, error, loading, reload } = useFetch(() => api.get('/admin/dashboard'));
   const rep = useFetch(() => api.get(`/admin/reports?period=${period}`), [period]);
 
   if (loading && !data) return <Loading />;
   if (error) return <ErrorText>{error}</ErrorText>;
 
+  async function quickApprove(b) {
+    setActionBusyId(b._id);
+    setActionErr('');
+    try {
+      await api.post(`/admin/bookings/${b._id}/approve`, {});
+      window.dispatchEvent(new Event('admin-bookings-changed'));
+      reload();
+    } catch (e) {
+      setActionErr(e.message);
+    } finally {
+      setActionBusyId('');
+    }
+  }
+
   const s = data.stats;
   const rows = rep.data?.rows || [];
+  const upcoming = data.upcomingDispatch || [];
   const revChart = buildRevenueChart(rows);
   const barChart = buildBarChart(rows);
 
@@ -67,8 +87,42 @@ export default function Dashboard() {
     return arc;
   });
 
+  const kpiCardCls =
+    'h-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant hover:border-taxi-amber rounded-md p-xl shadow-sm flex flex-col justify-between gap-md transition-colors';
+  const miniCardCls =
+    'bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant hover:border-taxi-amber rounded-md px-lg py-md flex items-center justify-between gap-sm transition-colors';
+
   return (
     <div className="flex flex-col gap-2xl">
+      <div className="flex flex-wrap items-center justify-between gap-md">
+        <p className="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          Live dispatch queue, active fleet status, and revenue snapshot.
+        </p>
+        <div className="flex items-center gap-sm shrink-0">
+          <button
+            className="inline-flex items-center gap-xs px-md py-sm rounded-sm border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-label-md"
+            type="button"
+            onClick={() => {
+              reload();
+              rep.reload();
+            }}
+          >
+            <Icon name="refresh" className="text-[17px]" />
+            <span>Refresh</span>
+          </button>
+          <button
+            className="inline-flex items-center gap-xs px-lg py-sm rounded-sm bg-taxi-amber hover:bg-taxi-amber-hover text-on-taxi-amber text-label-lg font-semibold"
+            type="button"
+            onClick={() => setShowCreate(true)}
+          >
+            <Icon name="add" className="text-[18px]" />
+            <span>New Manual Booking</span>
+          </button>
+        </div>
+      </div>
+
+      <ErrorText>{actionErr}</ErrorText>
+
       {s.pendingRequests > 0 && (
         <section className="bg-warning-container text-on-warning-container border border-taxi-amber rounded-md px-xl py-lg flex flex-wrap items-center justify-between gap-lg">
           <div className="flex items-center gap-md">
@@ -90,7 +144,7 @@ export default function Dashboard() {
       )}
 
       <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-xl items-stretch">
-        <article className="h-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-xl shadow-sm flex flex-col justify-between gap-md">
+        <Link className={kpiCardCls} to="/payments">
           <div className="flex items-start justify-between gap-md">
             <span className="text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Total Revenue</span>
             <div className="w-10 h-10 rounded-sm bg-success-container text-on-success-container flex items-center justify-center shrink-0">
@@ -100,9 +154,9 @@ export default function Dashboard() {
           <p className="text-display-md font-headline text-light-on-surface dark:text-dark-on-surface tabular-nums">
             {inr(s.totalRevenue)}
           </p>
-        </article>
+        </Link>
 
-        <article className="h-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-xl shadow-sm flex flex-col justify-between gap-md">
+        <Link className={kpiCardCls} to="/bookings">
           <div className="flex items-start justify-between gap-md">
             <span className="text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Today&apos;s Trips</span>
             <div className="w-10 h-10 rounded-sm bg-info-container text-on-info-container flex items-center justify-center shrink-0">
@@ -112,9 +166,9 @@ export default function Dashboard() {
           <p className="text-display-md font-headline text-light-on-surface dark:text-dark-on-surface tabular-nums">
             {s.todaysTrips}
           </p>
-        </article>
+        </Link>
 
-        <article className="h-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-xl shadow-sm flex flex-col justify-between gap-md">
+        <Link className={kpiCardCls} to="/bookings?status=PENDING">
           <div className="flex items-start justify-between gap-md">
             <span className="text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Pending Requests</span>
             <div className="w-10 h-10 rounded-sm bg-warning-container text-on-warning-container flex items-center justify-center shrink-0">
@@ -124,9 +178,9 @@ export default function Dashboard() {
           <p className="text-display-md font-headline text-light-on-surface dark:text-dark-on-surface tabular-nums">
             {s.pendingRequests}
           </p>
-        </article>
+        </Link>
 
-        <article className="h-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-xl shadow-sm flex flex-col justify-between gap-md">
+        <Link className={kpiCardCls} to="/bookings?status=CONFIRMED">
           <div className="flex items-start justify-between gap-md">
             <span className="text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Pending Payments</span>
             <div className="w-10 h-10 rounded-sm bg-error-container text-on-error-container flex items-center justify-center shrink-0">
@@ -136,30 +190,30 @@ export default function Dashboard() {
           <p className="text-display-md font-headline text-light-on-surface dark:text-dark-on-surface tabular-nums">
             {s.pendingPayments}
           </p>
-        </article>
+        </Link>
       </section>
 
       <section className="grid grid-cols-2 md:grid-cols-5 gap-md items-stretch">
-        <div className="bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md px-lg py-md flex items-center justify-between gap-sm">
+        <Link className={miniCardCls} to="/bookings">
           <span className="text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Total Bookings</span>
           <span className="text-title-md font-title tabular-nums">{s.totalBookings}</span>
-        </div>
-        <div className="bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md px-lg py-md flex items-center justify-between gap-sm">
+        </Link>
+        <Link className={miniCardCls} to="/bookings?status=CONFIRMED">
           <span className="text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Confirmed</span>
           <span className="text-title-md font-title text-info dark:text-taxi-amber tabular-nums">{s.confirmedBookings}</span>
-        </div>
-        <div className="bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md px-lg py-md flex items-center justify-between gap-sm">
+        </Link>
+        <Link className={miniCardCls} to="/bookings?status=COMPLETED">
           <span className="text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Completed</span>
           <span className="text-title-md font-title text-success tabular-nums">{s.completedTrips}</span>
-        </div>
-        <div className="bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md px-lg py-md flex items-center justify-between gap-sm">
+        </Link>
+        <Link className={miniCardCls} to="/bookings?status=CANCELLED">
           <span className="text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Cancelled / Rejected</span>
           <span className="text-title-md font-title text-error tabular-nums">{s.cancelledTrips}</span>
-        </div>
-        <div className="bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md px-lg py-md flex items-center justify-between gap-sm">
+        </Link>
+        <Link className={miniCardCls} to="/customers">
           <span className="text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Total Customers</span>
           <span className="text-title-md font-title tabular-nums">{s.totalCustomers}</span>
-        </div>
+        </Link>
       </section>
 
       <section className="grid grid-cols-1 xl:grid-cols-12 gap-xl items-stretch">
@@ -334,38 +388,184 @@ export default function Dashboard() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
-                {data.recentPending.map((b) => (
-                  <tr key={b._id} className="hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low">
-                    <td className="px-xl py-md font-mono text-mono-md font-semibold">
-                      <Link className="text-info dark:text-taxi-amber hover:underline" to={`/bookings/${b._id}`}>
-                        {b.bookingId}
-                      </Link>
-                    </td>
-                    <td className="px-xl py-md text-body-md font-medium">{b.customerDetails.name}</td>
-                    <td className="px-xl py-md text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                      {b.pickup.address} → {b.drop.address}
-                    </td>
-                    <td className="px-xl py-md tabular-nums text-body-sm">
-                      {fmtDate(b.journeyDate)}, {b.journeyTime}
-                    </td>
-                    <td className="px-xl py-md text-right tabular-nums text-body-md font-semibold">
-                      {inr(b.fare.finalAmount)}
-                    </td>
-                    <td className="px-xl py-md text-right">
-                      <Link
-                        className="inline-flex items-center px-md py-xs rounded-sm border border-light-outline dark:border-dark-outline hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-label-md"
-                        to={`/bookings/${b._id}`}
-                      >
-                        View
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
+                {data.recentPending.map((b) => {
+                  const phoneHref = telUrl(b.customerDetails?.phone);
+                  const waHref = whatsappUrl(
+                    b.customerDetails?.phone,
+                    `Hello ${b.customerDetails?.name || ''}, regarding your D2Cabs request ${b.bookingId}.`
+                  );
+                  return (
+                    <tr key={b._id} className="hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low">
+                      <td className="px-xl py-md font-mono text-mono-md font-semibold whitespace-nowrap">
+                        <Link className="text-info dark:text-taxi-amber hover:underline" to={`/bookings/${b._id}`}>
+                          {b.bookingId}
+                        </Link>
+                      </td>
+                      <td className="px-xl py-md">
+                        <div className="text-body-md font-medium">{b.customerDetails.name}</div>
+                        {b.customerDetails.phone && (
+                          <div className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                            {b.customerDetails.phone}
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-xl py-md text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                        {b.pickup.address} → {b.drop.address}
+                      </td>
+                      <td className="px-xl py-md tabular-nums text-body-sm whitespace-nowrap">
+                        {fmtDate(b.journeyDate)}, {b.journeyTime}
+                      </td>
+                      <td className="px-xl py-md text-right tabular-nums text-body-md font-semibold whitespace-nowrap">
+                        {inr(b.fare.finalAmount)}
+                      </td>
+                      <td className="px-xl py-md text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            aria-label={`Approve ${b.bookingId}`}
+                            className="w-7 h-7 rounded-xs bg-success-container text-on-success-container hover:opacity-85 flex items-center justify-center disabled:opacity-50"
+                            disabled={actionBusyId === b._id}
+                            title="Approve & request payment"
+                            type="button"
+                            onClick={() => quickApprove(b)}
+                          >
+                            <Icon name="check" className="text-[16px]" />
+                          </button>
+                          {phoneHref && (
+                            <a
+                              aria-label={`Call ${b.customerDetails.name}`}
+                              className="w-7 h-7 rounded-xs border border-light-outline-variant dark:border-dark-outline-variant hover:border-taxi-amber flex items-center justify-center"
+                              href={phoneHref}
+                              title="Call customer"
+                            >
+                              <Icon name="call" className="text-[15px]" />
+                            </a>
+                          )}
+                          {waHref && (
+                            <a
+                              aria-label={`WhatsApp ${b.customerDetails.name}`}
+                              className="w-7 h-7 rounded-xs border border-light-outline-variant dark:border-dark-outline-variant hover:border-success text-success flex items-center justify-center"
+                              href={waHref}
+                              rel="noreferrer"
+                              target="_blank"
+                              title="WhatsApp customer"
+                            >
+                              <Icon name="chat" className="text-[15px]" />
+                            </a>
+                          )}
+                          <Link
+                            className="inline-flex items-center px-md py-xs rounded-sm border border-light-outline dark:border-dark-outline hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-label-sm ml-1"
+                            to={`/bookings/${b._id}`}
+                          >
+                            View
+                          </Link>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         )}
       </section>
+
+      <section className="bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md shadow-sm overflow-hidden">
+        <div className="px-xl py-lg border-b border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between">
+          <div>
+            <h2 className="text-title-lg font-title">Upcoming Dispatch &amp; Active Trips</h2>
+            <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Next scheduled rides requiring driver assignment or live tracking.
+            </p>
+          </div>
+          <Link className="text-label-md text-info dark:text-taxi-amber hover:underline" to="/bookings?status=CONFIRMED">
+            View dispatch queue
+          </Link>
+        </div>
+        {upcoming.length === 0 ? (
+          <p className="p-xl text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            No upcoming confirmed or active rides scheduled from today onward.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead className="bg-light-surface-variant dark:bg-dark-surface-variant border-b border-light-outline-variant dark:border-dark-outline-variant">
+                <tr>
+                  <th className="pl-lg pr-sm py-md text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">Booking</th>
+                  <th className="px-sm py-md text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">Customer</th>
+                  <th className="px-sm py-md text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">Route</th>
+                  <th className="px-sm py-md text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">Schedule</th>
+                  <th className="px-sm py-md text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">Driver</th>
+                  <th className="px-sm py-md text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">Status</th>
+                  <th className="pl-sm pr-lg py-md text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant text-right whitespace-nowrap">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-light-outline-variant dark:divide-dark-outline-variant text-body-sm">
+                {upcoming.map((b) => {
+                  const driverName = b.driverId?.name || b.driverSnapshot?.name;
+                  return (
+                    <tr key={b._id} className="hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low">
+                      <td className="pl-lg pr-sm py-md font-mono font-semibold whitespace-nowrap">
+                        <Link className="text-info dark:text-taxi-amber hover:underline" to={`/bookings/${b._id}`}>
+                          {b.bookingId}
+                        </Link>
+                      </td>
+                      <td className="px-sm py-md whitespace-nowrap">
+                        <div className="font-medium">{b.customerDetails.name}</div>
+                        <div className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                          {b.customerDetails.phone}
+                        </div>
+                      </td>
+                      <td className="px-sm py-md max-w-[140px]">
+                        <div className="truncate" title={b.pickup.address}>{b.pickup.address}</div>
+                        <div className="truncate text-light-on-surface-variant dark:text-dark-on-surface-variant" title={b.drop.address}>
+                          → {b.drop.address}
+                        </div>
+                      </td>
+                      <td className="px-sm py-md tabular-nums whitespace-nowrap">
+                        <div>{fmtDate(b.journeyDate)}, {b.journeyTime}</div>
+                        <div className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                          {b.cabId?.name || 'Cab'}
+                        </div>
+                      </td>
+                      <td className="px-sm py-md whitespace-nowrap">
+                        {driverName ? (
+                          <span className="font-medium text-success">{driverName}</span>
+                        ) : (
+                          <span className="inline-flex items-center px-sm py-xs rounded-full bg-warning-container text-on-warning-container text-label-sm font-semibold">
+                            Needs driver
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-sm py-md whitespace-nowrap">
+                        <Badge status={b.bookingStatus} />
+                      </td>
+                      <td className="pl-sm pr-lg py-md text-right whitespace-nowrap">
+                        <Link
+                          className="inline-flex items-center px-md py-xs rounded-sm border border-light-outline dark:border-dark-outline hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-label-sm font-medium"
+                          to={`/bookings/${b._id}`}
+                        >
+                          {driverName ? 'Manage' : 'Assign'}
+                        </Link>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {showCreate && (
+        <ManualBookingModal
+          onClose={() => setShowCreate(false)}
+          onCreated={(created) => {
+            setShowCreate(false);
+            reload();
+            if (created?._id) navigate(`/bookings/${created._id}`);
+          }}
+        />
+      )}
     </div>
   );
 }

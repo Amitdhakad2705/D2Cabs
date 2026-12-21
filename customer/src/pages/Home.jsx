@@ -34,17 +34,38 @@ const FROM_PLACEHOLDERS = {
   airport: 'Enter Airport / Pickup',
 };
 
+const DRAFT_KEY = 'd2cabsBookingDraft';
+const ACTIVE_STEPS = new Set(['results', 'confirm', 'payment', 'pending', 'checkout', 'confirmation']);
+
+function readInitialDraft(stepParam) {
+  if (!stepParam || !ACTIVE_STEPS.has(stepParam)) return null;
+  try {
+    const raw = sessionStorage.getItem(DRAFT_KEY);
+    if (!raw) return null;
+    const d = JSON.parse(raw);
+    if (!d || typeof d !== 'object' || !d.bookingInfo) return null;
+    if (['pending', 'checkout', 'confirmation'].includes(stepParam) && !d.bookingInfo.bookingId) return null;
+    if (!d.bookingInfo.from || !d.bookingInfo.to) return null;
+    return { ...d, screen: stepParam };
+  } catch {
+    return null;
+  }
+}
+
 export default function Home() {
   const { user, authReady, openAuth } = useAuth();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
+  const stepParam = searchParams.get('step');
+  const [initialDraft] = useState(() => readInitialDraft(stepParam));
 
   const homeCardRef = useRef(null);
   const fromInputRef = useRef(null);
   const quoteSeqRef = useRef(0);
+  const prevStepRef = useRef(initialDraft ? stepParam : null);
 
-  const [screen, setScreen] = useState('home'); // home | results | confirm | payment | pending | checkout | confirmation
+  const [screen, setScreen] = useState(initialDraft?.screen || 'home'); // home | results | confirm | payment | pending | checkout | confirmation
   const [wheelModal, setWheelModal] = useState(null); // null | 'startDate' | 'startTime' | 'endDate' | 'endTime'
   const [toastMsg, setToastMsg] = useState('');
   const toastTimerRef = useRef(null);
@@ -53,12 +74,17 @@ export default function Home() {
     Object.fromEntries(CAB_CATALOG.map((c) => [c.key, c.defaultPricing]))
   );
 
-  const [serviceTab, setServiceTab] = useState('outstation');
-  const [tripMode, setTripMode] = useState('oneway');
-  const [fromLoc, setFromLoc] = useState({ label: '', lat: null, lon: null });
-  const [toLoc, setToLoc] = useState({ label: '', lat: null, lon: null });
-  const [startDate, setStartDate] = useState(() => getDefaultStartDate());
+  const [serviceTab, setServiceTab] = useState(initialDraft?.serviceTab || 'outstation');
+  const [tripMode, setTripMode] = useState(initialDraft?.tripMode || 'oneway');
+  const [fromLoc, setFromLoc] = useState(initialDraft?.fromLoc || { label: '', lat: null, lon: null });
+  const [toLoc, setToLoc] = useState(initialDraft?.toLoc || { label: '', lat: null, lon: null });
+  const [startDate, setStartDate] = useState(() => {
+    const parsed = initialDraft?.startDateISO ? new Date(initialDraft.startDateISO) : null;
+    return parsed && !Number.isNaN(parsed.getTime()) ? parsed : getDefaultStartDate();
+  });
   const [endDate, setEndDate] = useState(() => {
+    const parsed = initialDraft?.endDateISO ? new Date(initialDraft.endDateISO) : null;
+    if (parsed && !Number.isNaN(parsed.getTime())) return parsed;
     const d = getDefaultStartDate();
     d.setHours(d.getHours() + 1);
     return d;
@@ -69,49 +95,132 @@ export default function Home() {
   const [findingCabs, setFindingCabs] = useState(false);
   const [preferredCab, setPreferredCab] = useState(null);
 
-  const [quoteData, setQuoteData] = useState(null);
-  const [selectedCabKey, setSelectedCabKey] = useState('wagonr');
-  const [addons, setAddons] = useState([]);
+  const [quoteData, setQuoteData] = useState(initialDraft?.quoteData || null);
+  const [selectedCabKey, setSelectedCabKey] = useState(initialDraft?.selectedCabKey || 'wagonr');
+  const [addons, setAddons] = useState(Array.isArray(initialDraft?.addons) ? initialDraft.addons : []);
   const [advancePercent, setAdvancePercent] = useState(25);
-  const [payPercent, setPayPercent] = useState(25);
-  const [customer, setCustomer] = useState({ name: '', phone: '', email: '', gender: 'male' });
-  const [customerNote, setCustomerNote] = useState('');
+  const [payPercent, setPayPercent] = useState(initialDraft?.payPercent || 25);
+  const [customer, setCustomer] = useState(
+    initialDraft?.customer || { name: '', phone: '', email: '', gender: 'male' }
+  );
+  const [customerNote, setCustomerNote] = useState(initialDraft?.customerNote || '');
   const [custError, setCustError] = useState('');
   const [submittingBooking, setSubmittingBooking] = useState(false);
 
-  const [bookingInfo, setBookingInfo] = useState({
-    tripType: 'ONE WAY',
-    serviceType: 'OUTSTATION',
-    from: '',
-    to: '',
-    fromLat: null,
-    fromLon: null,
-    toLat: null,
-    toLon: null,
-    dateISO: '',
-    timeStr: '',
-    returnDateISO: null,
-    returnTimeStr: null,
-    distanceKm: null,
-    travelTimeText: null,
-    quoteDays: 1,
-    cabKey: 'wagonr',
-    cabName: '',
-    cabType: '',
-    fare: 0,
-    driverAllowance: 0,
-    gst: 0,
-    originalPrice: 0,
-    discountAmount: 0,
-    discountPercent: 0,
-    offerPrice: 0,
-    addonAmount: 0,
-    addons: [],
-    paidPercent: 25,
-    finalAmount: 0,
-    bookingId: '',
-    fromDashboardPay: false,
-  });
+  const [bookingInfo, setBookingInfo] = useState(
+    initialDraft?.bookingInfo || {
+      tripType: 'ONE WAY',
+      serviceType: 'OUTSTATION',
+      from: '',
+      to: '',
+      fromLat: null,
+      fromLon: null,
+      toLat: null,
+      toLon: null,
+      dateISO: '',
+      timeStr: '',
+      returnDateISO: null,
+      returnTimeStr: null,
+      distanceKm: null,
+      travelTimeText: null,
+      quoteDays: 1,
+      cabKey: 'wagonr',
+      cabName: '',
+      cabType: '',
+      fare: 0,
+      driverAllowance: 0,
+      gst: 0,
+      originalPrice: 0,
+      discountAmount: 0,
+      discountPercent: 0,
+      offerPrice: 0,
+      addonAmount: 0,
+      addons: [],
+      paidPercent: 25,
+      finalAmount: 0,
+      bookingId: '',
+      fromDashboardPay: false,
+    }
+  );
+
+  const goToScreen = useCallback(
+    (nextScreen) => {
+      setScreen(nextScreen);
+      if (nextScreen === 'home') {
+        try {
+          sessionStorage.removeItem(DRAFT_KEY);
+        } catch {
+          // ignore storage error
+        }
+        setSearchParams({});
+      } else {
+        setSearchParams({ step: nextScreen });
+      }
+    },
+    [setSearchParams]
+  );
+
+  useEffect(() => {
+    if (stepParam && !initialDraft && screen === 'home') {
+      setSearchParams({}, { replace: true });
+    }
+  }, [stepParam, initialDraft, screen, setSearchParams]);
+
+  useEffect(() => {
+    if (prevStepRef.current && !stepParam && screen !== 'home') {
+      setScreen('home');
+      try {
+        sessionStorage.removeItem(DRAFT_KEY);
+      } catch {
+        // ignore
+      }
+    } else if (stepParam && ACTIVE_STEPS.has(stepParam) && stepParam !== screen && prevStepRef.current !== stepParam) {
+      setScreen(stepParam);
+    }
+    prevStepRef.current = stepParam;
+  }, [stepParam, screen]);
+
+  useEffect(() => {
+    if (screen === 'home') return;
+    try {
+      sessionStorage.setItem(
+        DRAFT_KEY,
+        JSON.stringify({
+          screen,
+          serviceTab,
+          tripMode,
+          fromLoc,
+          toLoc,
+          startDateISO: startDate.toISOString(),
+          endDateISO: endDate.toISOString(),
+          quoteData,
+          selectedCabKey,
+          addons,
+          payPercent,
+          customer,
+          customerNote,
+          bookingInfo,
+        })
+      );
+    } catch {
+      // ignore quota error
+    }
+  }, [
+    screen,
+    serviceTab,
+    tripMode,
+    fromLoc,
+    toLoc,
+    startDate,
+    endDate,
+    quoteData,
+    selectedCabKey,
+    addons,
+    payPercent,
+    customer,
+    customerNote,
+    bookingInfo,
+  ]);
 
   const showToast = useCallback((msg) => {
     setToastMsg(msg);
@@ -341,7 +450,7 @@ export default function Home() {
     if (sameTrip) {
       setFindingCabs(false);
       setBookingInfo((prev) => ({ ...prev, dateISO: startISO, timeStr: startTimeStr }));
-      setScreen('results');
+      goToScreen('results');
       return;
     }
 
@@ -380,9 +489,10 @@ export default function Home() {
         distanceKm: q.distanceKm,
         travelTimeText,
         quoteDays: q.days,
+        bookingId: '',
         fromDashboardPay: false,
       }));
-      setScreen('results');
+      goToScreen('results');
     } catch (err) {
       const msg = err.message || 'Could not calculate prices. Please try again.';
       setQuoteError(msg);
@@ -415,7 +525,7 @@ export default function Home() {
     syncCabToBooking(selectedCab.key);
     setAddons([]);
     setCustError('');
-    setScreen('payment');
+    goToScreen('payment');
   }
 
   const addonAmount = useMemo(
@@ -494,7 +604,7 @@ export default function Home() {
         customerPhone: phone,
         customerEmail: email,
       }));
-      setScreen('pending');
+      goToScreen('pending');
     } catch (err) {
       setCustError(`${err.message || 'Unable to send request.'} Please try again.`);
     } finally {
@@ -846,12 +956,12 @@ export default function Home() {
           routeLine={routeLine}
           selectedCabKey={selectedCab.key}
           timeLine={timeLine}
-          onBack={() => setScreen('home')}
-          onEditBooking={() => setScreen('home')}
+          onBack={() => goToScreen('home')}
+          onEditBooking={() => goToScreen('home')}
           onHighlightCab={setSelectedCabKey}
           onSelectCabForConfirm={(key) => {
             syncCabToBooking(key);
-            setScreen('confirm');
+            goToScreen('confirm');
           }}
         />
       )}
@@ -864,9 +974,9 @@ export default function Home() {
           routeLine={routeLine}
           selectedCab={selectedCab}
           timeLine={timeLine}
-          onBack={() => setScreen('results')}
+          onBack={() => goToScreen('results')}
           onContinue={handleContinueToPayment}
-          onEditBooking={() => setScreen('home')}
+          onEditBooking={() => goToScreen('home')}
           onSwitchCab={syncCabToBooking}
         />
       )}
@@ -887,9 +997,9 @@ export default function Home() {
           setCustomerNote={setCustomerNote}
           submitting={submittingBooking}
           timeLine={timeLine}
-          onBack={() => setScreen('confirm')}
+          onBack={() => goToScreen('confirm')}
           onChangePayPercent={setPayPercent}
-          onEditBooking={() => setScreen('home')}
+          onEditBooking={() => goToScreen('home')}
           onSubmitBooking={handleSubmitBooking}
           onToggleAddon={(key) =>
             setAddons((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]))
@@ -898,7 +1008,7 @@ export default function Home() {
       )}
 
       {screen === 'pending' && (
-        <PendingApprovalScreen bookingId={bookingInfo.bookingId} onResetHome={() => setScreen('home')} />
+        <PendingApprovalScreen bookingId={bookingInfo.bookingId} onResetHome={() => goToScreen('home')} />
       )}
 
       {screen === 'checkout' && (
@@ -909,17 +1019,17 @@ export default function Home() {
               navigate('/dashboard');
               return;
             }
-            setScreen('payment');
+            goToScreen('payment');
           }}
           onConfirmed={(confirmed) => {
             setBookingInfo(confirmed);
-            setScreen('confirmation');
+            goToScreen('confirmation');
           }}
         />
       )}
 
       {screen === 'confirmation' && (
-        <ConfirmationScreen bookingInfo={bookingInfo} onBookAnother={() => setScreen('home')} />
+        <ConfirmationScreen bookingInfo={bookingInfo} onBookAnother={() => goToScreen('home')} />
       )}
 
       <DateTimeWheelModal

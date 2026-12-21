@@ -1,9 +1,18 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
-import { ErrorText, Loading, fmtDateTime, useFetch } from '../components/ui';
+import { ErrorText, Icon, Loading, fmtDateTime, useFetch } from '../components/ui';
+
+function iconForType(type) {
+  if (String(type).includes('PAYMENT')) return 'payments';
+  if (String(type).includes('CANCEL') || String(type).includes('REJECT')) return 'cancel';
+  if (String(type).includes('DRIVER') || String(type).includes('TRIP')) return 'directions_car';
+  return 'notifications';
+}
 
 export default function Notifications() {
   const { data, error, loading, reload } = useFetch(() => api.get('/admin/notifications'));
+  const [filter, setFilter] = useState('all'); // 'all' | 'unread'
 
   function notifyLayout() {
     window.dispatchEvent(new Event('admin-notifications-changed'));
@@ -23,14 +32,39 @@ export default function Notifications() {
     }
   }
 
+  const list = (data?.notifications || []).filter((n) => (filter === 'unread' ? !n.isRead : true));
+
   return (
     <div className="flex flex-col gap-xl max-w-4xl">
       <div className="flex flex-wrap items-center justify-between gap-md">
-        <span className="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-          {data ? `${data.unread} unread ${data.unread === 1 ? 'notification' : 'notifications'}` : 'Loading notifications…'}
-        </span>
+        <div className="flex items-center gap-sm">
+          <div aria-label="Filter notifications" className="inline-flex rounded-sm bg-light-surface-variant dark:bg-dark-surface-variant p-xs gap-xs" role="tablist">
+            {[
+              ['all', `All (${data?.notifications?.length || 0})`],
+              ['unread', `Unread (${data?.unread || 0})`],
+            ].map(([k, txt]) => (
+              <button
+                key={k}
+                className={`px-md py-xs rounded-xs text-label-sm transition-colors ${
+                  filter === k
+                    ? 'bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-semibold shadow-sm'
+                    : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
+                }`}
+                type="button"
+                onClick={() => setFilter(k)}
+              >
+                {txt}
+              </button>
+            ))}
+          </div>
+          <span className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            {data ? `${data.unread} unread` : 'Loading…'}
+          </span>
+        </div>
+
         <button
-          className="px-lg py-sm rounded-sm border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-label-md font-semibold"
+          className="px-lg py-sm rounded-sm border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-label-md font-semibold disabled:opacity-40"
+          disabled={!data?.unread}
           type="button"
           onClick={readAll}
         >
@@ -45,12 +79,12 @@ export default function Notifications() {
       ) : (
         data && (
           <section className="bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md shadow-sm divide-y divide-light-outline-variant dark:divide-dark-outline-variant overflow-hidden">
-            {data.notifications.length === 0 && (
+            {list.length === 0 && (
               <p className="p-xl text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Nothing yet.
+                {filter === 'unread' ? 'All notifications have been read.' : 'Nothing yet.'}
               </p>
             )}
-            {data.notifications.map((n) => (
+            {list.map((n) => (
               <div
                 key={n._id}
                 className={`p-lg flex items-start justify-between gap-md cursor-pointer transition-colors ${
@@ -61,9 +95,13 @@ export default function Notifications() {
                 onClick={() => read(n)}
               >
                 <div className="flex items-start gap-md min-w-0">
-                  <span
-                    className={`w-2.5 h-2.5 rounded-full mt-2 shrink-0 ${n.isRead ? 'bg-transparent' : 'bg-taxi-amber'}`}
-                  />
+                  <div className="relative mt-0.5 shrink-0">
+                    <Icon
+                      className={`text-[20px] ${n.isRead ? 'text-light-on-surface-variant dark:text-dark-on-surface-variant' : 'text-taxi-amber'}`}
+                      name={iconForType(n.type)}
+                    />
+                    {!n.isRead && <span className="w-2 h-2 rounded-full bg-taxi-amber absolute -top-0.5 -right-0.5" />}
+                  </div>
                   <div className="min-w-0">
                     <p className={`text-body-md ${n.isRead ? 'font-medium' : 'font-semibold'}`}>{n.title}</p>
                     <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-xs">

@@ -84,9 +84,25 @@ function DriverModal({ booking, onDone, onClose }) {
   const [err, setErr] = useState('');
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
 
+  const drivers = [...(data?.drivers || [])].sort((a, b) => {
+    const rank = (d) => {
+      const availScore = d.status === 'AVAILABLE' ? 0 : d.status === 'OFF_DUTY' ? 1 : 2;
+      const cabMatch = booking.cabId?._id && String(d.cabId?._id) === String(booking.cabId._id) ? 0 : 1;
+      return availScore * 10 + cabMatch;
+    };
+    return rank(a) - rank(b);
+  });
+  const selectedDriver = drivers.find((x) => x._id === f.driverId);
+
   function pickDriver(e) {
-    const d = (data?.drivers || []).find((x) => x._id === e.target.value);
-    setF({ ...f, driverId: e.target.value, vehicleName: d?.vehicleName || '', vehicleNumber: d?.vehicleNumber || '' });
+    const d = drivers.find((x) => x._id === e.target.value);
+    setF({
+      ...f,
+      driverId: e.target.value,
+      vehicleName: d?.vehicleName || '',
+      vehicleNumber: d?.vehicleNumber || '',
+      vehicleType: d?.cabId?.name || booking.cabId?.category || '',
+    });
   }
 
   async function go() {
@@ -122,12 +138,21 @@ function DriverModal({ booking, onDone, onClose }) {
           <Field label="Driver mobile number"><input maxLength={10} value={f.driverPhone} onChange={set('driverPhone')} /></Field>
         </div>
       ) : (
-        <Field label="Saved driver">
+        <Field
+          hint={
+            selectedDriver && selectedDriver.status !== 'AVAILABLE'
+              ? `Note: ${selectedDriver.name} is currently marked ${label(selectedDriver.status)}.`
+              : 'Available & matching-cab drivers appear first.'
+          }
+          label="Saved driver"
+        >
           <select value={f.driverId} onChange={pickDriver}>
             <option value="">Choose a driver…</option>
-            {(data?.drivers || []).map((d) => (
+            {drivers.map((d) => (
               <option key={d._id} value={d._id}>
-                {d.name} · {d.phone} {d.vehicleNumber ? `(${d.vehicleNumber})` : ''}
+                {d.name} · {label(d.status)}
+                {d.cabId?.name ? ` · ${d.cabId.name}` : ''}
+                {d.vehicleNumber ? ` (${d.vehicleNumber})` : ''}
               </option>
             ))}
           </select>

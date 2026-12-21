@@ -20,27 +20,40 @@ const istToday = () => new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().sl
 export const dashboard = asyncHandler(async (_req, res) => {
   const today = parseDateOnly(istToday(), 'today');
   const S = BOOKING_STATUS;
-  const [byStatusRows, todaysTrips, totalCustomers, revenueRows, pendingPayments, recentPending] = await Promise.all([
-    Booking.aggregate([{ $group: { _id: '$bookingStatus', n: { $sum: 1 } } }]),
-    Booking.countDocuments({
-      journeyDate: today,
-      bookingStatus: { $in: [S.CONFIRMED, S.DRIVER_ASSIGNED, S.DRIVER_ON_THE_WAY, S.TRIP_STARTED, S.COMPLETED] },
-    }),
-    User.countDocuments({ role: ROLES.CUSTOMER }),
-    Payment.aggregate([
-      { $match: { status: { $in: [PAYMENT_STATUS.PAID, PAYMENT_STATUS.REFUNDED] } } },
-      { $group: { _id: null, gross: { $sum: '$amount' }, refunded: { $sum: { $ifNull: ['$refund.amount', 0] } } } },
-    ]),
-    Booking.countDocuments({
-      paymentStatus: { $in: [PAYMENT_STATUS.PENDING, PAYMENT_STATUS.PARTIALLY_PAID] },
-      bookingStatus: { $nin: [S.CANCELLED, S.REJECTED, S.PENDING] },
-    }),
-    Booking.find({ bookingStatus: S.PENDING })
-      .sort({ createdAt: -1 })
-      .limit(5)
-      .select('bookingId pickup.address drop.address journeyDate journeyTime customerDetails.name fare.finalAmount')
-      .lean(),
-  ]);
+  const [byStatusRows, todaysTrips, totalCustomers, revenueRows, pendingPayments, recentPending, upcomingDispatch] =
+    await Promise.all([
+      Booking.aggregate([{ $group: { _id: '$bookingStatus', n: { $sum: 1 } } }]),
+      Booking.countDocuments({
+        journeyDate: today,
+        bookingStatus: { $in: [S.CONFIRMED, S.DRIVER_ASSIGNED, S.DRIVER_ON_THE_WAY, S.TRIP_STARTED, S.COMPLETED] },
+      }),
+      User.countDocuments({ role: ROLES.CUSTOMER }),
+      Payment.aggregate([
+        { $match: { status: { $in: [PAYMENT_STATUS.PAID, PAYMENT_STATUS.REFUNDED] } } },
+        { $group: { _id: null, gross: { $sum: '$amount' }, refunded: { $sum: { $ifNull: ['$refund.amount', 0] } } } },
+      ]),
+      Booking.countDocuments({
+        paymentStatus: { $in: [PAYMENT_STATUS.PENDING, PAYMENT_STATUS.PARTIALLY_PAID] },
+        bookingStatus: { $nin: [S.CANCELLED, S.REJECTED, S.PENDING] },
+      }),
+      Booking.find({ bookingStatus: S.PENDING })
+        .sort({ createdAt: -1 })
+        .limit(5)
+        .select('bookingId pickup.address drop.address journeyDate journeyTime customerDetails.name customerDetails.phone fare.finalAmount')
+        .lean(),
+      Booking.find({
+        bookingStatus: { $in: [S.CONFIRMED, S.DRIVER_ASSIGNED, S.DRIVER_ON_THE_WAY, S.TRIP_STARTED] },
+        journeyDate: { $gte: today },
+      })
+        .sort({ startAt: 1 })
+        .limit(6)
+        .select(
+          'bookingId serviceType pickup.address drop.address journeyDate journeyTime bookingStatus paymentStatus customerDetails.name customerDetails.phone fare.finalAmount cabId driverId driverSnapshot.name'
+        )
+        .populate('cabId', 'name')
+        .populate('driverId', 'name phone')
+        .lean(),
+    ]);
   const by = Object.fromEntries(byStatusRows.map((r) => [r._id, r.n]));
   const total = byStatusRows.reduce((sum, r) => sum + r.n, 0);
   const rev = revenueRows[0] || { gross: 0, refunded: 0 };
@@ -59,6 +72,7 @@ export const dashboard = asyncHandler(async (_req, res) => {
       pendingPayments,
     },
     recentPending,
+    upcomingDispatch,
   });
 });
 
@@ -75,7 +89,7 @@ export const reports = asyncHandler(async (req, res) => {
   const since = new Date(Date.now() - cfg.days * 86400000);
   const label = (field) => ({ $dateToString: { format: cfg.format, date: field, timezone: BUSINESS_TIMEZONE } });
 
-  const [bookingRows, revenueRows] = await Promise.all([
+  const [bookingRows, revenueRows, byCabRows, byServiceRows] = await Promise.all([
     Booking.aggregate([
       { $match: { createdAt: { $gte: since } } },
       {
@@ -91,6 +105,53 @@ export const reports = asyncHandler(async (req, res) => {
       { $match: { status: { $in: [PAYMENT_STATUS.PAID, PAYMENT_STATUS.REFUNDED] }, paidAt: { $gte: since } } },
       { $group: { _id: label('$paidAt'), revenue: { $sum: { $subtract: ['$amount', { $ifNull: ['$refund.amount', 0] }] } } } },
     ]),
+    Booking.aggregate([
+      { $match: { createdAt: { $gte: since } } },
+      {
+        $group: {
+          _id: '$cabId',
+          bookings: { $sum: 1 },
+          completed: { $sum: { $cond: [{ $eq: ['$bookingStatus', BOOKING_STATUS.COMPLETED] }, 1, 0] } },
+          fareTotal: {
+            $sum: {
+              $cond: [
+                { $in: ['$bookingStatus', [BOOKING_STATUS.CANCELLED, BOOKING_STATUS.REJECTED]] },
+                0,
+                '$fare.finalAmount',
+              ],
+            },
+          },
+          paidTotal: { $sum: '$paidAmount' },
+        },
+      },
+      { $lookup: { from: 'cabs', localField: '_id', foreignField: '_id', as: 'cab' } },
+      { $unwind: { path: '$cab', preserveNullAndEmptyArrays: true } },
+      {
+        $project: {
+          _id: 0,
+          cabId: '$_id',
+          name: { $ifNull: ['$cab.name', 'Unknown'] },
+          category: { $ifNull: ['$cab.category', ''] },
+          bookings: 1,
+          completed: 1,
+          fareTotal: 1,
+          paidTotal: 1,
+        },
+      },
+      { $sort: { bookings: -1, paidTotal: -1 } },
+    ]),
+    Booking.aggregate([
+      { $match: { createdAt: { $gte: since } } },
+      {
+        $group: {
+          _id: '$serviceType',
+          bookings: { $sum: 1 },
+          paidTotal: { $sum: '$paidAmount' },
+        },
+      },
+      { $project: { _id: 0, serviceType: '$_id', bookings: 1, paidTotal: 1 } },
+      { $sort: { bookings: -1 } },
+    ]),
   ]);
 
   const map = new Map();
@@ -101,7 +162,13 @@ export const reports = asyncHandler(async (req, res) => {
     map.set(r._id, row);
   }
   const rows = [...map.values()].sort((a, b) => (a.period < b.period ? 1 : -1));
-  res.json({ success: true, period: PERIODS[req.query.period] ? req.query.period : 'daily', rows });
+  res.json({
+    success: true,
+    period: PERIODS[req.query.period] ? req.query.period : 'daily',
+    rows,
+    byCab: byCabRows,
+    byService: byServiceRows,
+  });
 });
 
 /* ------------------------------- Customers ------------------------------- */
@@ -152,18 +219,51 @@ export const setCustomerActive = asyncHandler(async (req, res) => {
 /* -------------------------------- Feedback -------------------------------- */
 
 export const listFeedback = asyncHandler(async (req, res) => {
+  const filter = {};
+  const ratingNum = Number(req.query.rating);
+  if (Number.isInteger(ratingNum) && ratingNum >= 1 && ratingNum <= 5) {
+    filter.rating = ratingNum;
+  }
+  if (req.query.visible === 'true' || req.query.visible === 'false') {
+    filter.isVisible = req.query.visible === 'true';
+  }
+
   const { page, limit, skip } = parsePage(req.query);
-  const [feedback, total] = await Promise.all([
-    Feedback.find()
+  const [feedback, total, agg] = await Promise.all([
+    Feedback.find(filter)
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit)
       .populate('customerId', 'name')
       .populate('bookingId', 'bookingId')
       .lean(),
-    Feedback.countDocuments(),
+    Feedback.countDocuments(filter),
+    Feedback.aggregate([
+      {
+        $group: {
+          _id: null,
+          totalAll: { $sum: 1 },
+          avgRating: { $avg: '$rating' },
+          visibleCount: { $sum: { $cond: ['$isVisible', 1, 0] } },
+          hiddenCount: { $sum: { $cond: ['$isVisible', 0, 1] } },
+        },
+      },
+    ]),
   ]);
-  res.json({ success: true, feedback, total, page, pages: Math.ceil(total / limit) || 1 });
+  const s = agg[0] || { totalAll: 0, avgRating: 0, visibleCount: 0, hiddenCount: 0 };
+  res.json({
+    success: true,
+    feedback,
+    total,
+    page,
+    pages: Math.ceil(total / limit) || 1,
+    summary: {
+      total: s.totalAll,
+      avgRating: s.totalAll > 0 ? Math.round((s.avgRating || 0) * 10) / 10 : 0,
+      visibleCount: s.visibleCount,
+      hiddenCount: s.hiddenCount,
+    },
+  });
 });
 
 export const setFeedbackVisible = asyncHandler(async (req, res) => {
