@@ -1,9 +1,13 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
 import { env } from './config/env.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
+import { requireAdmin } from './middleware/auth.js';
+import { adminUploadCabImage } from './controllers/cab.controller.js';
 import adminAuthRoutes from './routes/adminAuth.routes.js';
 import adminCabRoutes from './routes/adminCab.routes.js';
 import adminRoutes from './routes/admin.routes.js';
@@ -37,11 +41,16 @@ app.use(
     credentials: true, // lets the browser send the httpOnly login cookie
   })
 );
+const UPLOADS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../uploads');
+
 // Razorpay webhook needs the RAW body to check its signature, so it comes BEFORE express.json().
 app.post('/api/payments/webhook', express.raw({ type: 'application/json', limit: '100kb' }), razorpayWebhook);
 
-app.use(express.json({ limit: '100kb' }));
 app.use(cookieParser());
+app.use('/api/uploads', express.static(UPLOADS_DIR));
+app.post('/api/admin/cabs/upload-image', express.json({ limit: '4mb' }), requireAdmin, adminUploadCabImage);
+
+app.use(express.json({ limit: '100kb' }));
 
 app.get('/api/health', (_req, res) => res.json({ success: true, status: 'ok' }));
 

@@ -9,6 +9,7 @@ import { ConfirmationScreen } from '../components/booking/BookingStatusScreens';
 import Icon from '../components/Icon';
 
 const PAYABLE_BOOKING_STATUSES = ['CONFIRMED', 'DRIVER_ASSIGNED', 'DRIVER_ON_THE_WAY', 'TRIP_STARTED'];
+const confirmedKey = (id) => `d2cabsConfirmedPay:${id || ''}`;
 
 export default function Pay() {
   const { bookingId } = useParams();
@@ -16,13 +17,24 @@ export default function Pay() {
   const { user, authReady, openAuth } = useAuth();
 
   const [bookingInfo, setBookingInfo] = useState(null);
-  const [confirmedInfo, setConfirmedInfo] = useState(null);
+  const [confirmedInfo, setConfirmedInfo] = useState(() => {
+    try {
+      const raw = sessionStorage.getItem(confirmedKey(bookingId));
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  });
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
 
   useEffect(() => {
     if (!authReady) return;
     if (!user) {
+      setLoading(false);
+      return;
+    }
+    if (confirmedInfo) {
       setLoading(false);
       return;
     }
@@ -57,7 +69,7 @@ export default function Pay() {
     return () => {
       active = false;
     };
-  }, [bookingId, authReady, user]);
+  }, [bookingId, authReady, user, confirmedInfo]);
 
   return (
     <SiteLayout title={`D2Cabs — Payment${bookingId ? ` (${bookingId})` : ''}`}>
@@ -116,7 +128,14 @@ export default function Pay() {
         <CheckoutScreen
           bookingInfo={bookingInfo}
           onBack={() => navigate('/dashboard')}
-          onConfirmed={(confirmed) => setConfirmedInfo(confirmed)}
+          onConfirmed={(confirmed) => {
+            try {
+              sessionStorage.setItem(confirmedKey(bookingId), JSON.stringify(confirmed));
+            } catch {
+              // ignore quota error
+            }
+            setConfirmedInfo(confirmed);
+          }}
         />
       )}
     </SiteLayout>

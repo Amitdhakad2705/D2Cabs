@@ -83,33 +83,48 @@ export default function Bookings() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const status = params.get('status') || '';
-  const urlQ = params.get('q') || '';
+  const search = params.get('q') || '';
+  const serviceType = params.get('service') || '';
+  const dateFilter = params.get('date') || ''; // '' | 'today' | 'tomorrow'
+  const page = Math.max(1, Number(params.get('page')) || 1);
 
-  const [q, setQ] = useState(urlQ);
-  const [search, setSearch] = useState(urlQ);
-  const [serviceType, setServiceType] = useState('');
-  const [dateFilter, setDateFilter] = useState(''); // '' | 'today' | 'tomorrow'
-  const [page, setPage] = useState(1);
+  const [q, setQ] = useState(search);
   const [actionBusyId, setActionBusyId] = useState('');
   const [actionErr, setActionErr] = useState('');
   const [rejectTarget, setRejectTarget] = useState(null);
   const [showCreate, setShowCreate] = useState(false);
 
   useEffect(() => {
-    setQ(urlQ);
-    setSearch(urlQ);
-    setPage(1);
-  }, [urlQ]);
+    setQ(search);
+  }, [search]);
+
+  function updateParams(patch) {
+    const cur = {
+      status,
+      q: search,
+      service: serviceType,
+      date: dateFilter,
+      page: page > 1 ? String(page) : '',
+      ...patch,
+    };
+    const next = {};
+    if (cur.status) next.status = cur.status;
+    if (cur.q) next.q = cur.q;
+    if (cur.service) next.service = cur.service;
+    if (cur.date) next.date = cur.date;
+    if (cur.page && Number(cur.page) > 1) next.page = String(cur.page);
+    setParams(next);
+  }
 
   useEffect(() => {
     const t = setTimeout(() => {
       const trimmed = q.trim();
       if (trimmed !== search) {
-        setSearch(trimmed);
-        setPage(1);
+        updateParams({ q: trimmed, page: '' });
       }
     }, 300);
     return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, search]);
 
   const dateIso = dateFilter === 'today' ? istDateISO(0) : dateFilter === 'tomorrow' ? istDateISO(1) : '';
@@ -201,11 +216,7 @@ export default function Bookings() {
               }`}
               type="button"
               onClick={() => {
-                const next = {};
-                if (key) next.status = key;
-                if (search) next.q = search;
-                setParams(next);
-                setPage(1);
+                updateParams({ status: key, page: '' });
               }}
             >
               <span>{text}</span>
@@ -224,8 +235,7 @@ export default function Bookings() {
               className="flex items-center gap-sm w-full sm:w-auto sm:min-w-[300px] max-w-md"
               onSubmit={(e) => {
                 e.preventDefault();
-                setSearch(q.trim());
-                setPage(1);
+                updateParams({ q: q.trim(), page: '' });
               }}
             >
               <div className="relative flex-1">
@@ -247,12 +257,7 @@ export default function Bookings() {
                     type="button"
                     onClick={() => {
                       setQ('');
-                      setSearch('');
-                      if (urlQ) {
-                        const next = status ? { status } : {};
-                        setParams(next);
-                      }
-                      setPage(1);
+                      updateParams({ q: '', page: '' });
                     }}
                   >
                     <Icon name="close" className="text-[16px]" />
@@ -272,8 +277,7 @@ export default function Bookings() {
               className="w-auto min-w-[140px] py-sm px-md"
               value={serviceType}
               onChange={(e) => {
-                setServiceType(e.target.value);
-                setPage(1);
+                updateParams({ service: e.target.value, page: '' });
               }}
             >
               <option value="">All services</option>
@@ -287,8 +291,7 @@ export default function Bookings() {
               className="w-auto min-w-[130px] py-sm px-md"
               value={dateFilter}
               onChange={(e) => {
-                setDateFilter(e.target.value);
-                setPage(1);
+                updateParams({ date: e.target.value, page: '' });
               }}
             >
               <option value="">All dates</option>
@@ -462,7 +465,7 @@ export default function Bookings() {
                   </tbody>
                 </table>
               </div>
-              <Pager page={data.page} pages={data.pages} onPage={setPage} />
+              <Pager page={data.page} pages={data.pages} onPage={(p) => updateParams({ page: p > 1 ? String(p) : '' })} />
             </>
           )
         )}

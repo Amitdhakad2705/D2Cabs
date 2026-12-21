@@ -30,6 +30,8 @@ const cabSchema = new mongoose.Schema(
     seats: { type: Number, required: true, min: 1 },
     luggage: { type: String, default: '' }, // "2 Bags"
     fuel: { type: String, default: '' },
+    bestFor: { type: String, default: '', trim: true }, // "Most Booked Sedan"
+    rating: { type: String, default: '4.8', trim: true }, // "4.8"
     ac: { type: Boolean, default: true },
     transmission: { type: String, enum: ['Manual', 'Automatic'], default: 'Manual' },
     pricing: { type: pricingSchema, required: true },

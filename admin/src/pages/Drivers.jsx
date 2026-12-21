@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api, qs } from '../api';
 import {
   Badge,
@@ -148,25 +148,47 @@ function TripsModal({ driver, onClose }) {
 }
 
 export default function Drivers() {
-  const [q, setQ] = useState('');
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState(''); // '' | 'AVAILABLE' | 'ON_TRIP' | 'OFF_DUTY' | 'DISABLED'
-  const [cabFilter, setCabFilter] = useState('');
-  const [page, setPage] = useState(1);
+  const [params, setParams] = useSearchParams();
+  const search = params.get('q') || '';
+  const statusFilter = params.get('status') || ''; // '' | 'AVAILABLE' | 'ON_TRIP' | 'OFF_DUTY' | 'DISABLED'
+  const cabFilter = params.get('cabId') || '';
+  const page = Math.max(1, Number(params.get('page')) || 1);
+
+  const [q, setQ] = useState(search);
   const [form, setForm] = useState(null);
   const [trips, setTrips] = useState(null);
   const [msg, setMsg] = useState('');
   const [busyId, setBusyId] = useState('');
 
   useEffect(() => {
+    setQ(search);
+  }, [search]);
+
+  function updateParams(patch) {
+    const cur = {
+      q: search,
+      status: statusFilter,
+      cabId: cabFilter,
+      page: page > 1 ? String(page) : '',
+      ...patch,
+    };
+    const next = {};
+    if (cur.q) next.q = cur.q;
+    if (cur.status) next.status = cur.status;
+    if (cur.cabId) next.cabId = cur.cabId;
+    if (cur.page && Number(cur.page) > 1) next.page = String(cur.page);
+    setParams(next);
+  }
+
+  useEffect(() => {
     const t = setTimeout(() => {
       const trimmed = q.trim();
       if (trimmed !== search) {
-        setSearch(trimmed);
-        setPage(1);
+        updateParams({ q: trimmed, page: '' });
       }
     }, 300);
     return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, search]);
 
   const queryParams = {
@@ -247,8 +269,7 @@ export default function Drivers() {
               }`}
               type="button"
               onClick={() => {
-                setStatusFilter(selected && c.key !== '' ? '' : c.key);
-                setPage(1);
+                updateParams({ status: selected && c.key !== '' ? '' : c.key, page: '' });
               }}
             >
               <div className="flex items-center justify-between gap-sm">
@@ -272,8 +293,7 @@ export default function Drivers() {
               className="flex items-center gap-sm w-full sm:w-auto sm:min-w-[260px] max-w-sm"
               onSubmit={(e) => {
                 e.preventDefault();
-                setSearch(q.trim());
-                setPage(1);
+                updateParams({ q: q.trim(), page: '' });
               }}
             >
               <div className="relative flex-1">
@@ -295,8 +315,7 @@ export default function Drivers() {
                     type="button"
                     onClick={() => {
                       setQ('');
-                      setSearch('');
-                      setPage(1);
+                      updateParams({ q: '', page: '' });
                     }}
                   >
                     <Icon name="close" className="text-[16px]" />
@@ -316,8 +335,7 @@ export default function Drivers() {
               className="w-auto min-w-[130px] py-sm px-md"
               value={statusFilter}
               onChange={(e) => {
-                setStatusFilter(e.target.value);
-                setPage(1);
+                updateParams({ status: e.target.value, page: '' });
               }}
             >
               <option value="">All statuses</option>
@@ -332,8 +350,7 @@ export default function Drivers() {
               className="w-auto min-w-[140px] py-sm px-md"
               value={cabFilter}
               onChange={(e) => {
-                setCabFilter(e.target.value);
-                setPage(1);
+                updateParams({ cabId: e.target.value, page: '' });
               }}
             >
               <option value="">All cab types</option>
@@ -473,7 +490,7 @@ export default function Drivers() {
                   </tbody>
                 </table>
               </div>
-              <Pager page={data.page} pages={data.pages} onPage={setPage} />
+              <Pager page={data.page} pages={data.pages} onPage={(p) => updateParams({ page: p > 1 ? String(p) : '' })} />
             </>
           )
         )}

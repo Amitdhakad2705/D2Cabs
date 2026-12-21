@@ -1,17 +1,27 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api, qs } from '../api';
 import { ErrorText, Icon, Loading, Pager, downloadCsv, fmtDateTime, istDateISO, useFetch } from '../components/ui';
 
 export default function Feedback() {
-  const [page, setPage] = useState(1);
-  const [rating, setRating] = useState('');
-  const [visible, setVisible] = useState('');
+  const [params, setParams] = useSearchParams();
+  const page = Math.max(1, Number(params.get('page')) || 1);
+  const rating = params.get('rating') || '';
+  const visible = params.get('visible') || '';
   const { data, error, loading, reload } = useFetch(
     () => api.get(`/admin/feedback${qs({ page, rating, visible })}`),
     [page, rating, visible]
   );
   const [msg, setMsg] = useState('');
+
+  function updateParams(patch) {
+    const cur = { rating, visible, page: page > 1 ? String(page) : '', ...patch };
+    const next = {};
+    if (cur.rating) next.rating = cur.rating;
+    if (cur.visible) next.visible = cur.visible;
+    if (cur.page && Number(cur.page) > 1) next.page = String(cur.page);
+    setParams(next);
+  }
 
   async function toggle(f) {
     setMsg('');
@@ -82,8 +92,7 @@ export default function Feedback() {
               className="w-auto min-w-[130px] py-sm px-md"
               value={rating}
               onChange={(e) => {
-                setRating(e.target.value);
-                setPage(1);
+                updateParams({ rating: e.target.value, page: '' });
               }}
             >
               <option value="">All ratings</option>
@@ -99,8 +108,7 @@ export default function Feedback() {
               className="w-auto min-w-[140px] py-sm px-md"
               value={visible}
               onChange={(e) => {
-                setVisible(e.target.value);
-                setPage(1);
+                updateParams({ visible: e.target.value, page: '' });
               }}
             >
               <option value="">All visibility</option>
@@ -204,7 +212,7 @@ export default function Feedback() {
                   </tbody>
                 </table>
               </div>
-              <Pager page={data.page} pages={data.pages} onPage={setPage} />
+              <Pager page={data.page} pages={data.pages} onPage={(p) => updateParams({ page: p > 1 ? String(p) : '' })} />
             </>
           )
         )}

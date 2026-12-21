@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api, qs } from '../api';
 import { Badge, ErrorText, Icon, Loading, Pager, fmtDate, fmtDateTime, inr, useFetch } from '../components/ui';
 
@@ -133,11 +133,25 @@ function CustomerDrawer({ id, onChanged, onClose }) {
 }
 
 export default function Customers() {
-  const [q, setQ] = useState('');
-  const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
-  const [selectedId, setSelectedId] = useState(null);
+  const [params, setParams] = useSearchParams();
+  const search = params.get('q') || '';
+  const page = Math.max(1, Number(params.get('page')) || 1);
+  const selectedId = params.get('customer') || null;
+  const [q, setQ] = useState(search);
   const { data, error, loading, reload } = useFetch(() => api.get(`/admin/customers${qs({ q: search, page })}`), [search, page]);
+
+  useEffect(() => {
+    setQ(search);
+  }, [search]);
+
+  function updateParams(patch) {
+    const cur = { q: search, page: page > 1 ? String(page) : '', customer: selectedId || '', ...patch };
+    const next = {};
+    if (cur.q) next.q = cur.q;
+    if (cur.page && Number(cur.page) > 1) next.page = String(cur.page);
+    if (cur.customer) next.customer = cur.customer;
+    setParams(next);
+  }
 
   return (
     <div className="flex flex-col gap-xl">
@@ -147,9 +161,7 @@ export default function Customers() {
             className="flex items-center gap-sm w-full max-w-md"
             onSubmit={(e) => {
               e.preventDefault();
-              setSearch(q.trim());
-              setPage(1);
-              setSelectedId(null);
+              updateParams({ q: q.trim(), page: '', customer: '' });
             }}
           >
             <div className="relative flex-1">
@@ -214,7 +226,7 @@ export default function Customers() {
                               ? 'bg-taxi-amber-soft/25 dark:bg-dark-surface-container'
                               : 'hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low'
                           }`}
-                          onClick={() => setSelectedId(c._id)}
+                          onClick={() => updateParams({ customer: c._id })}
                         >
                           <td className="px-lg py-md font-medium">{c.name}</td>
                           <td className="px-lg py-md tabular-nums text-body-sm">{c.phone}</td>
@@ -238,13 +250,13 @@ export default function Customers() {
                   </tbody>
                 </table>
               </div>
-              <Pager page={data.page} pages={data.pages} onPage={setPage} />
+              <Pager page={data.page} pages={data.pages} onPage={(p) => updateParams({ page: p > 1 ? String(p) : '' })} />
             </>
           )
         )}
       </section>
 
-      {selectedId && <CustomerDrawer id={selectedId} onChanged={reload} onClose={() => setSelectedId(null)} />}
+      {selectedId && <CustomerDrawer id={selectedId} onChanged={reload} onClose={() => updateParams({ customer: '' })} />}
     </div>
   );
 }

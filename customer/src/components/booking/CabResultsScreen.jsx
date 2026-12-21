@@ -159,7 +159,7 @@ export default function CabResultsScreen({
                         ★ {cab.rating}
                       </span>
                       <span>
-                        {cab.transmission} · AC · {cab.seats}
+                        {cab.transmission} · {cab.ac !== false ? 'AC' : 'Non-AC'} · {cab.seats}
                       </span>
                     </div>
                     <div className="inline-flex items-center gap-1 text-[12px] text-success font-medium">

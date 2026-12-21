@@ -81,12 +81,13 @@ function badgeToneClasses(status) {
 
 function findCabImage(cabObj) {
   if (!cabObj) return '';
+  if (cabObj.image) return cabObj.image;
   const name = String(cabObj.name || '').toLowerCase();
   const key = String(cabObj.key || '').toLowerCase();
   const match = CAB_CATALOG.find(
     (c) => c.key === key || c.name.toLowerCase() === name || name.includes(c.shortName.toLowerCase())
   );
-  return match?.circleImg || match?.homeImg || '';
+  return match?.confirmImg || match?.circleImg || match?.homeImg || '';
 }
 
 function handoffBookingLocations(fromLoc, toLoc, navigate) {
@@ -596,6 +597,13 @@ function BookingCard({ booking: b, group, rating, onChanged, onViewReceipt, onRe
         {canPay && (
           <Link
             to={`/pay/${b.bookingId}`}
+            onClick={() => {
+              try {
+                sessionStorage.removeItem(`d2cabsConfirmedPay:${b.bookingId}`);
+              } catch {
+                // ignore
+              }
+            }}
             className="px-4 min-h-[40px] rounded bg-taxi-amber hover:bg-taxi-amber-hover text-on-taxi-amber font-semibold text-label-md inline-flex items-center gap-1.5 transition-colors"
           >
             <Icon name="payments" className="text-[17px]" />
@@ -1243,6 +1251,13 @@ function PaymentsView({ data }) {
             {PAYABLE.includes(b.bookingStatus) && b.balanceDue > 0 && (
               <Link
                 to={`/pay/${b.bookingId}`}
+                onClick={() => {
+                  try {
+                    sessionStorage.removeItem(`d2cabsConfirmedPay:${b.bookingId}`);
+                  } catch {
+                    // ignore
+                  }
+                }}
                 className="px-4 py-2 rounded bg-taxi-amber hover:bg-taxi-amber-hover text-on-taxi-amber font-semibold text-label-md shrink-0 self-start sm:self-center"
               >
                 Pay {inr(b.balanceDue)}

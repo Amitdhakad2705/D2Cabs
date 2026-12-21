@@ -1,3 +1,7 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import Booking from '../models/Booking.js';
 import Cab from '../models/Cab.js';
 import Driver from '../models/Driver.js';
@@ -61,8 +65,8 @@ function parseCabBody(body, { create }) {
   text('category', 30);
 
   if (has('image')) {
-    if (!isString(body.image) || body.image.length > 300 || !/^(\/|https:\/\/)/.test(body.image)) {
-      throw new ApiError(400, 'image must be a path starting with / or an https:// link.');
+    if (!isString(body.image) || body.image.length > 300 || (body.image && !/^(\/|https:\/\/)/.test(body.image))) {
+      throw new ApiError(400, 'image must be empty, a path starting with /, or an https:// link.');
     }
     out.image = body.image;
   }
@@ -79,6 +83,14 @@ function parseCabBody(body, { create }) {
   if (has('fuel')) {
     if (!isString(body.fuel) || body.fuel.length > 20) throw new ApiError(400, 'fuel is too long.');
     out.fuel = body.fuel.trim();
+  }
+  if (has('bestFor')) {
+    if (!isString(body.bestFor) || body.bestFor.length > 60) throw new ApiError(400, 'bestFor is too long (max 60 characters).');
+    out.bestFor = body.bestFor.trim();
+  }
+  if (has('rating')) {
+    if (!isString(body.rating) || body.rating.trim().length > 10) throw new ApiError(400, 'rating must be up to 10 characters.');
+    out.rating = body.rating.trim() || '4.8';
   }
   if (has('ac')) {
     if (typeof body.ac !== 'boolean') throw new ApiError(400, 'ac must be true or false.');
@@ -157,4 +169,28 @@ export const adminDeleteCab = asyncHandler(async (req, res) => {
   const cab = await Cab.findByIdAndDelete(req.params.id);
   if (!cab) throw new ApiError(404, 'Cab not found.');
   res.json({ success: true });
+});
+
+const MIME_EXT = {
+  'image/jpeg': 'jpg',
+  'image/jpg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+};
+const UPLOADS_CABS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../uploads/cabs');
+
+export const adminUploadCabImage = asyncHandler(async (req, res) => {
+  const dataUrl = req.body?.dataUrl;
+  if (!isString(dataUrl)) throw new ApiError(400, 'Please choose an image file.');
+  const m = dataUrl.match(/^data:(image\/(?:jpeg|jpg|png|webp));base64,([A-Za-z0-9+/=]+)$/i);
+  if (!m) throw new ApiError(400, 'Only PNG, JPG, or WebP images are supported.');
+  const ext = MIME_EXT[m[1].toLowerCase()];
+  const buf = Buffer.from(m[2], 'base64');
+  if (!buf.length || buf.length > 2 * 1024 * 1024) {
+    throw new ApiError(400, 'Image size must be under 2 MB.');
+  }
+  await fs.mkdir(UPLOADS_CABS_DIR, { recursive: true });
+  const filename = `cab-${Date.now()}-${crypto.randomBytes(4).toString('hex')}.${ext}`;
+  await fs.writeFile(path.join(UPLOADS_CABS_DIR, filename), buf);
+  res.status(201).json({ success: true, url: `/api/uploads/cabs/${filename}` });
 });

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { ErrorText, Icon, Loading, downloadCsv, inr, istDateISO, label, useFetch } from '../components/ui';
 
@@ -31,7 +31,10 @@ function buildCharts(rows) {
 }
 
 export default function Reports() {
-  const [period, setPeriod] = useState('daily');
+  const [params, setParams] = useSearchParams();
+  const rawPeriod = params.get('period') || 'daily';
+  const period = ['daily', 'weekly', 'monthly'].includes(rawPeriod) ? rawPeriod : 'daily';
+  const setPeriod = (k) => setParams(k === 'daily' ? {} : { period: k });
   const { data, error, loading } = useFetch(() => api.get(`/admin/reports?period=${period}`), [period]);
 
   const rows = data?.rows || [];

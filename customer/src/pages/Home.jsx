@@ -2,7 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
-import { ADDON_PRICES, CAB_CATALOG, POPULAR_ROUTES, estimateRouteQuick, resolveLocationText } from '../data/cabs';
+import {
+  ADDON_PRICES,
+  CAB_CATALOG,
+  POPULAR_ROUTES,
+  estimateRouteQuick,
+  normalizeBackendCabs,
+  resolveLocationText,
+} from '../data/cabs';
 import {
   daysBetweenISO,
   formatDateDisplay,
@@ -35,7 +42,19 @@ const FROM_PLACEHOLDERS = {
 };
 
 const DRAFT_KEY = 'd2cabsBookingDraft';
+const SEARCH_FORM_KEY = 'd2cabsSearchForm';
 const ACTIVE_STEPS = new Set(['results', 'confirm', 'payment', 'pending', 'checkout', 'confirmation']);
+
+function readInitialSearchForm() {
+  try {
+    const raw = sessionStorage.getItem(SEARCH_FORM_KEY);
+    if (!raw) return null;
+    const f = JSON.parse(raw);
+    return f && typeof f === 'object' ? f : null;
+  } catch {
+    return null;
+  }
+}
 
 function readInitialDraft(stepParam) {
   if (!stepParam || !ACTIVE_STEPS.has(stepParam)) return null;
@@ -59,6 +78,7 @@ export default function Home() {
   const location = useLocation();
   const stepParam = searchParams.get('step');
   const [initialDraft] = useState(() => readInitialDraft(stepParam));
+  const [initialSearch] = useState(() => (initialDraft ? null : readInitialSearchForm()));
 
   const homeCardRef = useRef(null);
   const fromInputRef = useRef(null);
@@ -73,18 +93,25 @@ export default function Home() {
   const [cabPricingByKey, setCabPricingByKey] = useState(() =>
     Object.fromEntries(CAB_CATALOG.map((c) => [c.key, c.defaultPricing]))
   );
+  const [liveCabs, setLiveCabs] = useState(null);
 
-  const [serviceTab, setServiceTab] = useState(initialDraft?.serviceTab || 'outstation');
-  const [tripMode, setTripMode] = useState(initialDraft?.tripMode || 'oneway');
-  const [fromLoc, setFromLoc] = useState(initialDraft?.fromLoc || { label: '', lat: null, lon: null });
-  const [toLoc, setToLoc] = useState(initialDraft?.toLoc || { label: '', lat: null, lon: null });
+  const [serviceTab, setServiceTab] = useState(initialDraft?.serviceTab || initialSearch?.serviceTab || 'outstation');
+  const [tripMode, setTripMode] = useState(initialDraft?.tripMode || initialSearch?.tripMode || 'oneway');
+  const [fromLoc, setFromLoc] = useState(
+    initialDraft?.fromLoc || initialSearch?.fromLoc || { label: '', lat: null, lon: null }
+  );
+  const [toLoc, setToLoc] = useState(
+    initialDraft?.toLoc || initialSearch?.toLoc || { label: '', lat: null, lon: null }
+  );
   const [startDate, setStartDate] = useState(() => {
-    const parsed = initialDraft?.startDateISO ? new Date(initialDraft.startDateISO) : null;
-    return parsed && !Number.isNaN(parsed.getTime()) ? parsed : getDefaultStartDate();
+    const src = initialDraft?.startDateISO || initialSearch?.startDateISO;
+    const parsed = src ? new Date(src) : null;
+    return parsed && !Number.isNaN(parsed.getTime()) && parsed > new Date() ? parsed : getDefaultStartDate();
   });
   const [endDate, setEndDate] = useState(() => {
-    const parsed = initialDraft?.endDateISO ? new Date(initialDraft.endDateISO) : null;
-    if (parsed && !Number.isNaN(parsed.getTime())) return parsed;
+    const src = initialDraft?.endDateISO || initialSearch?.endDateISO;
+    const parsed = src ? new Date(src) : null;
+    if (parsed && !Number.isNaN(parsed.getTime()) && parsed > new Date()) return parsed;
     const d = getDefaultStartDate();
     d.setHours(d.getHours() + 1);
     return d;
@@ -181,6 +208,24 @@ export default function Home() {
   }, [stepParam, screen]);
 
   useEffect(() => {
+    try {
+      sessionStorage.setItem(
+        SEARCH_FORM_KEY,
+        JSON.stringify({
+          serviceTab,
+          tripMode,
+          fromLoc,
+          toLoc,
+          startDateISO: startDate.toISOString(),
+          endDateISO: endDate.toISOString(),
+        })
+      );
+    } catch {
+      // ignore quota error
+    }
+  }, [serviceTab, tripMode, fromLoc, toLoc, startDate, endDate]);
+
+  useEffect(() => {
     if (screen === 'home') return;
     try {
       sessionStorage.setItem(
@@ -233,6 +278,7 @@ export default function Home() {
       .get('/cabs')
       .then((r) => {
         if (!Array.isArray(r.cabs)) return;
+        setLiveCabs(normalizeBackendCabs(r.cabs));
         setCabPricingByKey((prev) => {
           const next = { ...prev };
           r.cabs.forEach((c) => {
@@ -316,24 +362,26 @@ export default function Home() {
     return map;
   }, [quoteData]);
 
+  const catalogCabs = liveCabs || CAB_CATALOG;
+
   const offeredCabs = useMemo(() => {
-    if (!quoteData?.quotes?.length) return CAB_CATALOG;
+    if (!quoteData?.quotes?.length) return catalogCabs;
     const offeredKeys = new Set(quoteData.quotes.map((q) => q.cabKey));
-    const filtered = CAB_CATALOG.filter((c) => offeredKeys.has(c.key));
-    return filtered.length ? filtered : CAB_CATALOG;
-  }, [quoteData]);
+    const filtered = catalogCabs.filter((c) => offeredKeys.has(c.key));
+    return filtered.length ? filtered : catalogCabs;
+  }, [quoteData, catalogCabs]);
 
   const selectedCab = useMemo(
-    () => offeredCabs.find((c) => c.key === selectedCabKey) || offeredCabs[0] || CAB_CATALOG[0],
-    [offeredCabs, selectedCabKey]
+    () => offeredCabs.find((c) => c.key === selectedCabKey) || offeredCabs[0] || catalogCabs[0],
+    [offeredCabs, selectedCabKey, catalogCabs]
   );
 
   const selectedCabQuote = fareByCab[selectedCab?.key];
 
   const perKmRate = useMemo(() => {
-    const cfg = cabPricingByKey[selectedCab?.key] || CAB_CATALOG[1].defaultPricing;
+    const cfg = cabPricingByKey[selectedCab?.key] || catalogCabs[0]?.defaultPricing || CAB_CATALOG[1].defaultPricing;
     return (cfg[serviceTab] || cfg.outstation)?.perKm || 14;
-  }, [cabPricingByKey, selectedCab, serviceTab]);
+  }, [cabPricingByKey, selectedCab, serviceTab, catalogCabs]);
 
   const routeLine = `${bookingInfo.from || fromLoc.label} → ${bookingInfo.to || toLoc.label}`;
   const isRound = tripMode === 'round';
@@ -503,7 +551,7 @@ export default function Home() {
   }
 
   function syncCabToBooking(cabKey) {
-    const cab = CAB_CATALOG.find((c) => c.key === cabKey) || selectedCab;
+    const cab = catalogCabs.find((c) => c.key === cabKey) || selectedCab;
     const q = fareByCab[cab.key];
     setSelectedCabKey(cab.key);
     setBookingInfo((prev) => ({
@@ -936,6 +984,7 @@ export default function Home() {
           </section>
 
           <HomeSections
+            cabs={catalogCabs}
             onChooseCab={(cab) =>
               handleScrollToBooking(
                 null,

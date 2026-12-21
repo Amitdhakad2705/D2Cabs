@@ -71,7 +71,7 @@ const RIDE_STEPS = [
   },
 ];
 
-export default function HomeSections({ onChooseCab, onChooseService, onSelectRoute }) {
+export default function HomeSections({ cabs, onChooseCab, onChooseService, onSelectRoute }) {
   const navigate = useNavigate();
   const [fleetFilter, setFleetFilter] = useState('all');
   const [openFaqIdx, setOpenFaqIdx] = useState(0);
@@ -83,7 +83,8 @@ export default function HomeSections({ onChooseCab, onChooseService, onSelectRou
     }
   });
 
-  const visibleCabs = FLEET_CABS.filter((cab) => {
+  const activeFleet = Array.isArray(cabs) && cabs.length ? cabs : FLEET_CABS;
+  const visibleCabs = activeFleet.filter((cab) => {
     if (fleetFilter === 'all') return true;
     if (fleetFilter === 'suv_mpv') return cab.category === 'SUV' || cab.category === 'MPV';
     return cab.category === fleetFilter;
@@ -209,7 +210,7 @@ export default function HomeSections({ onChooseCab, onChooseService, onSelectRou
                         <Icon name="luggage" className="text-[16px]" /> {cab.bags}
                       </span>
                       <span className="inline-flex items-center gap-1">
-                        <Icon name="ac_unit" className="text-[16px]" /> AC
+                        <Icon name="ac_unit" className="text-[16px]" /> {cab.ac !== false ? 'AC' : 'Non-AC'}
                       </span>
                     </div>
                   </div>

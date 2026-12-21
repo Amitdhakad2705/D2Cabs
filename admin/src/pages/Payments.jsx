@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api, qs } from '../api';
 import { Badge, ErrorText, Field, Icon, Loading, Modal, Pager, downloadCsv, fmtDateTime, inr, istDateISO, label, useFetch } from '../components/ui';
 
@@ -48,10 +48,19 @@ function RefundModal({ payment, onClose, onDone }) {
 const FILTERS = ['', 'PAID', 'PENDING', 'FAILED', 'REFUNDED'];
 
 export default function Payments() {
-  const [status, setStatus] = useState('');
-  const [page, setPage] = useState(1);
+  const [params, setParams] = useSearchParams();
+  const status = FILTERS.includes(params.get('status') || '') ? params.get('status') || '' : '';
+  const page = Math.max(1, Number(params.get('page')) || 1);
   const [refund, setRefund] = useState(null);
   const { data, error, loading, reload } = useFetch(() => api.get(`/admin/payments${qs({ status, page })}`), [status, page]);
+
+  function updateParams(patch) {
+    const cur = { status, page: page > 1 ? String(page) : '', ...patch };
+    const next = {};
+    if (cur.status) next.status = cur.status;
+    if (cur.page && Number(cur.page) > 1) next.page = String(cur.page);
+    setParams(next);
+  }
 
   const summary = data?.summary;
 
@@ -115,8 +124,7 @@ export default function Payments() {
                 }`}
                 type="button"
                 onClick={() => {
-                  setStatus(s);
-                  setPage(1);
+                  updateParams({ status: s, page: '' });
                 }}
               >
                 {s ? s[0] + s.slice(1).toLowerCase() : 'All'}
@@ -215,7 +223,7 @@ export default function Payments() {
                   </tbody>
                 </table>
               </div>
-              <Pager page={data.page} pages={data.pages} onPage={setPage} />
+              <Pager page={data.page} pages={data.pages} onPage={(p) => updateParams({ page: p > 1 ? String(p) : '' })} />
             </>
           )
         )}

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import ManualBookingModal from '../components/ManualBookingModal';
 import { Badge, ErrorText, Icon, Loading, fmtDate, inr, telUrl, useFetch, whatsappUrl } from '../components/ui';
@@ -41,7 +41,10 @@ function buildBarChart(rows) {
 
 export default function Dashboard() {
   const navigate = useNavigate();
-  const [period, setPeriod] = useState('daily');
+  const [params, setParams] = useSearchParams();
+  const rawPeriod = params.get('period') || 'daily';
+  const period = ['daily', 'weekly', 'monthly'].includes(rawPeriod) ? rawPeriod : 'daily';
+  const setPeriod = (k) => setParams(k === 'daily' ? {} : { period: k });
   const [showCreate, setShowCreate] = useState(false);
   const [actionBusyId, setActionBusyId] = useState('');
   const [actionErr, setActionErr] = useState('');

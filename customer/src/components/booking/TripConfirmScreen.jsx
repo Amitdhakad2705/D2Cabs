@@ -64,7 +64,7 @@ export default function TripConfirmScreen({
                 <div className="flex flex-wrap items-center gap-3 text-body-sm text-light-muted dark:text-dark-muted">
                   <span className="inline-flex items-center gap-1"><Icon name="group" className="text-[16px]" /> {selectedCab.seats}</span>
                   <span className="inline-flex items-center gap-1"><Icon name="luggage" className="text-[16px]" /> {selectedCab.bags}</span>
-                  <span className="inline-flex items-center gap-1"><Icon name="ac_unit" className="text-[16px]" /> AC</span>
+                  <span className="inline-flex items-center gap-1"><Icon name="ac_unit" className="text-[16px]" /> {selectedCab.ac !== false ? 'AC' : 'Non-AC'}</span>
                   <span className="inline-flex items-center gap-1"><Icon name="local_gas_station" className="text-[16px]" /> {selectedCab.fuel}</span>
                 </div>
               </div>

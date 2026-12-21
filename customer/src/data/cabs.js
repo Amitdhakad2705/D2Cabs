@@ -274,6 +274,52 @@ export const CAB_CATALOG = [
 // Homepage fleet cards preserve original visual card display order
 export const HOME_FLEET_ORDER = ['amaze', 'wagonr', 'aura', 'dzire', 'crysta', 'ertiga'];
 
+/**
+ * Merges live MongoDB Cab records (controlled from Admin Console) with local catalog defaults.
+ * Admin changes to image, name, category, seats, luggage, fuel, transmission, ac, bestFor,
+ * rating, sortOrder, active status, and pricing all reflect live on Customer pages.
+ */
+export function normalizeBackendCabs(dbCabs) {
+  if (!Array.isArray(dbCabs) || !dbCabs.length) return [];
+  const catalogByKey = Object.fromEntries(CAB_CATALOG.map((c) => [c.key, c]));
+  return dbCabs.map((c) => {
+    const cat = catalogByKey[c.key];
+    const unifiedImg = c.image || cat?.confirmImg || cat?.homeImg || '/images/img_031.jpg';
+    const minOut = Number(c.pricing?.outstation?.minimumFare) || cat?.defaultPrice || 1500;
+    const perKm = Number(c.pricing?.local?.perKm ?? c.pricing?.outstation?.perKm) || cat?.startingPerKm || 14;
+    const seatsNum = Number(c.seats);
+    const seatsLabel = Number.isFinite(seatsNum) && seatsNum > 0 ? `${seatsNum} Seats` : cat?.seats || '4 Seats';
+    return {
+      ...(cat || {}),
+      _id: c._id,
+      key: c.key,
+      shortName: cat?.shortName || c.name,
+      name: c.name || cat?.name || c.key,
+      homeName: c.name || cat?.homeName || c.key,
+      category: c.category || cat?.category || 'Sedan',
+      homeVariant: c.category || cat?.homeVariant || 'Sedan',
+      bestFor: c.bestFor !== undefined && c.bestFor !== '' ? c.bestFor : cat?.bestFor || '',
+      rating: c.rating || cat?.rating || '4.8',
+      homeRating: c.rating || cat?.homeRating || '4.8',
+      transmission: c.transmission || cat?.transmission || 'Manual',
+      seats: seatsLabel,
+      bags: c.luggage || cat?.bags || '2 Bags',
+      fuel: c.fuel || cat?.fuel || 'Petrol',
+      ac: c.ac !== false,
+      circleImg: unifiedImg,
+      listImg: unifiedImg,
+      confirmImg: unifiedImg,
+      homeImg: unifiedImg,
+      startingPerKm: perKm,
+      defaultPrice: minOut,
+      defaultOrig: Math.round(minOut * 1.22),
+      defaultDisc: cat?.defaultDisc || '18% OFF',
+      defaultPricing: c.pricing || cat?.defaultPricing,
+      sortOrder: Number.isFinite(Number(c.sortOrder)) ? Number(c.sortOrder) : 99,
+    };
+  });
+}
+
 export const ADDONS = [
   {
     key: 'roof',

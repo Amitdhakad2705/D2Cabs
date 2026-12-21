@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { ErrorText, Icon, Loading, fmtDateTime, useFetch } from '../components/ui';
 
@@ -12,7 +11,9 @@ function iconForType(type) {
 
 export default function Notifications() {
   const { data, error, loading, reload } = useFetch(() => api.get('/admin/notifications'));
-  const [filter, setFilter] = useState('all'); // 'all' | 'unread'
+  const [params, setParams] = useSearchParams();
+  const filter = params.get('filter') === 'unread' ? 'unread' : 'all';
+  const setFilter = (k) => setParams(k === 'unread' ? { filter: 'unread' } : {});
 
   function notifyLayout() {
     window.dispatchEvent(new Event('admin-notifications-changed'));
