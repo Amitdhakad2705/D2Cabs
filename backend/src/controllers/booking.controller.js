@@ -14,6 +14,7 @@ import {
   DASHBOARD_GROUPS,
   PAYMENT_STATUS,
   PAY_PERCENT_OPTIONS,
+  SERVICE_TYPES,
 } from '../constants.js';
 import { ApiError } from '../utils/ApiError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
@@ -230,7 +231,7 @@ const ADMIN_LIST_FIELDS =
   'fare.finalAmount paidAmount paymentStatus bookingStatus customerDetails.name customerDetails.phone driverSnapshot.name createdAt';
 
 export const adminListBookings = asyncHandler(async (req, res) => {
-  const { status, paymentStatus, q, from, to } = req.query;
+  const { status, paymentStatus, serviceType, q, from, to } = req.query;
   const filter = {};
   // status can be one value or several separated by commas (e.g. "DRIVER_ON_THE_WAY,TRIP_STARTED").
   if (isString(status)) {
@@ -238,6 +239,7 @@ export const adminListBookings = asyncHandler(async (req, res) => {
     if (wanted.length) filter.bookingStatus = { $in: wanted };
   }
   if (Object.values(PAYMENT_STATUS).includes(paymentStatus)) filter.paymentStatus = paymentStatus;
+  if (SERVICE_TYPES.includes(serviceType)) filter.serviceType = serviceType;
   if (isString(q) && q.trim()) {
     const rx = new RegExp(escapeRegex(q.trim().slice(0, 50)), 'i');
     filter.$or = [{ bookingId: rx }, { 'customerDetails.name': rx }, { 'customerDetails.phone': rx }];

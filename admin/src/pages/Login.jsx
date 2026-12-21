@@ -26,8 +26,8 @@ export default function Login() {
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-light-background dark:bg-dark-background">
       <aside className="lg:col-span-5 bg-navy-sidebar text-on-navy-sidebar p-2xl lg:p-3xl flex flex-col justify-between gap-2xl min-h-[260px] lg:min-h-screen">
         <div className="flex items-center gap-md">
-          <div className="w-11 h-11 rounded-sm bg-taxi-amber text-on-taxi-amber flex items-center justify-center shrink-0">
-            <Icon name="local_taxi" className="text-headline-md" />
+          <div className="w-11 h-11 rounded-sm bg-taxi-amber text-on-taxi-amber flex items-center justify-center p-1.5 overflow-hidden shrink-0">
+            <img alt="D2Cabs logo" src="/images/d2cabs-logo.png" className="w-full h-full object-contain" />
           </div>
           <div>
             <div className="text-headline-md font-headline leading-none">D2Cabs</div>

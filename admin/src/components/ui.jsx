@@ -161,3 +161,39 @@ export const Loading = () => (
     <span>Loading…</span>
   </div>
 );
+
+export const istDateISO = (offsetDays = 0) => {
+  const ms = Date.now() + 5.5 * 3600 * 1000 + offsetDays * 86400 * 1000;
+  return new Date(ms).toISOString().slice(0, 10);
+};
+
+export const telUrl = (phone) => {
+  const digits = String(phone || '').replace(/\D/g, '');
+  if (!digits) return '';
+  return digits.length === 10 ? `tel:+91${digits}` : `tel:+${digits}`;
+};
+
+export const whatsappUrl = (phone, text = '') => {
+  const digits = String(phone || '').replace(/\D/g, '');
+  if (!digits) return '';
+  const full = digits.length === 10 ? `91${digits}` : digits;
+  return `https://wa.me/${full}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
+};
+
+export function downloadCsv(filename, headers, rows) {
+  const safeCell = (val) => {
+    const s = String(val ?? '');
+    const neutralized = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+    return `"${neutralized.replace(/"/g, '""')}"`;
+  };
+  const lines = [headers.map(safeCell).join(','), ...rows.map((r) => r.map(safeCell).join(','))];
+  const blob = new Blob([`\uFEFF${lines.join('\r\n')}`], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

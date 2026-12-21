@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { Icon, fmtHeaderToday } from './ui';
@@ -42,20 +42,28 @@ function getInitials(name) {
 export default function Layout() {
   const { user, logout } = useAuth();
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const [unread, setUnread] = useState(0);
+  const [pendingCount, setPendingCount] = useState(0);
+  const [quickQ, setQuickQ] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
   const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
 
   useEffect(() => {
     let stop = false;
-    const tick = () => api.get('/admin/notifications').then((r) => !stop && setUnread(r.unread || 0)).catch(() => {});
+    const tick = () => {
+      api.get('/admin/notifications').then((r) => !stop && setUnread(r.unread || 0)).catch(() => {});
+      api.get('/admin/dashboard').then((r) => !stop && setPendingCount(r.stats?.pendingRequests || 0)).catch(() => {});
+    };
     tick();
     const id = setInterval(tick, 30000);
     window.addEventListener('admin-notifications-changed', tick);
+    window.addEventListener('admin-bookings-changed', tick);
     return () => {
       stop = true;
       clearInterval(id);
       window.removeEventListener('admin-notifications-changed', tick);
+      window.removeEventListener('admin-bookings-changed', tick);
     };
   }, []);
 
@@ -78,15 +86,15 @@ export default function Layout() {
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 shrink-0 bg-navy-sidebar text-on-navy-sidebar flex flex-col justify-between border-r border-navy-sidebar-border transform transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
+        className={`no-print fixed inset-y-0 left-0 z-40 w-64 shrink-0 bg-navy-sidebar text-on-navy-sidebar flex flex-col justify-between border-r border-navy-sidebar-border transform transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
           menuOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         <div className="overflow-y-auto">
           <div className="h-16 px-xl flex items-center justify-between gap-md border-b border-navy-sidebar-border">
             <div className="flex items-center gap-md">
-              <div className="w-9 h-9 rounded-sm bg-taxi-amber text-on-taxi-amber flex items-center justify-center shrink-0">
-                <Icon name="local_taxi" className="text-title-lg" />
+              <div className="w-9 h-9 rounded-sm bg-taxi-amber text-on-taxi-amber flex items-center justify-center p-1 overflow-hidden shrink-0">
+                <img alt="D2Cabs logo" src="/images/d2cabs-logo.png" className="w-full h-full object-contain" />
               </div>
               <div>
                 <div className="text-title-md font-title text-on-navy-sidebar leading-none">D2Cabs</div>
@@ -147,7 +155,7 @@ export default function Layout() {
       </aside>
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="h-16 bg-light-surface dark:bg-dark-surface border-b border-light-outline-variant dark:border-dark-outline-variant px-lg lg:px-2xl flex items-center justify-between sticky top-0 z-20">
+        <header className="no-print h-16 bg-light-surface dark:bg-dark-surface border-b border-light-outline-variant dark:border-dark-outline-variant px-lg lg:px-2xl flex items-center justify-between gap-md sticky top-0 z-20">
           <div className="flex items-center gap-md min-w-0">
             <button
               aria-label="Open navigation"
@@ -162,8 +170,41 @@ export default function Layout() {
             </h1>
           </div>
 
-          <div className="flex items-center gap-md lg:gap-lg shrink-0">
-            <span className="hidden sm:inline text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+          <div className="flex items-center gap-sm lg:gap-md shrink-0">
+            <form
+              className="hidden md:flex items-center relative w-60 lg:w-72"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const term = quickQ.trim();
+                navigate(term ? `/bookings?q=${encodeURIComponent(term)}` : '/bookings');
+              }}
+            >
+              <Icon
+                name="search"
+                className="text-title-md text-light-on-surface-variant dark:text-dark-on-surface-variant absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              />
+              <input
+                aria-label="Quick search bookings"
+                className="pl-8 pr-md py-xs h-9 text-body-sm"
+                placeholder="Quick search ID or phone…"
+                type="search"
+                value={quickQ}
+                onChange={(e) => setQuickQ(e.target.value)}
+              />
+            </form>
+
+            {pendingCount > 0 && (
+              <Link
+                className="inline-flex items-center gap-xs px-md py-xs rounded-full bg-warning-container text-on-warning-container text-label-sm font-semibold hover:opacity-90 transition-opacity whitespace-nowrap"
+                title="Pending booking requests awaiting approval"
+                to="/bookings?status=PENDING"
+              >
+                <Icon name="notification_important" className="text-[16px]" />
+                <span className="tabular-nums">{pendingCount} Pending</span>
+              </Link>
+            )}
+
+            <span className="hidden xl:inline text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
               {fmtHeaderToday()}
             </span>
             <button

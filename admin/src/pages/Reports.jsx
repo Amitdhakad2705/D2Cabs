@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api } from '../api';
-import { ErrorText, Loading, inr, useFetch } from '../components/ui';
+import { ErrorText, Icon, Loading, downloadCsv, inr, istDateISO, useFetch } from '../components/ui';
 
 function buildCharts(rows) {
   const slice = rows.slice(-8);
@@ -67,9 +67,26 @@ export default function Reports() {
         </div>
 
         {data && (
-          <div className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-            <strong className="text-light-on-surface dark:text-dark-on-surface">{totals.bookings}</strong> bookings · revenue{' '}
-            <strong className="text-light-on-surface dark:text-dark-on-surface">{inr(totals.revenue)}</strong> (net after refunds)
+          <div className="flex flex-wrap items-center gap-md">
+            <div className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+              <strong className="text-light-on-surface dark:text-dark-on-surface">{totals.bookings}</strong> bookings · revenue{' '}
+              <strong className="text-light-on-surface dark:text-dark-on-surface">{inr(totals.revenue)}</strong> (net after refunds)
+            </div>
+            <button
+              className="inline-flex items-center gap-xs px-md py-xs rounded-sm border border-light-outline dark:border-dark-outline text-label-md hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant disabled:opacity-40"
+              disabled={!rows.length}
+              type="button"
+              onClick={() =>
+                downloadCsv(
+                  `d2cabs-report-${period}-${istDateISO(0)}.csv`,
+                  ['Period', 'Bookings', 'Completed', 'Cancelled / Rejected', 'Net Revenue (INR)'],
+                  rows.map((r) => [r.period, r.bookings, r.completed, r.cancelled, Math.round(r.revenue || 0)])
+                )
+              }
+            >
+              <Icon name="download" className="text-[17px]" />
+              <span>Export CSV</span>
+            </button>
           </div>
         )}
       </div>

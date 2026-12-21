@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, qs } from '../api';
-import { Badge, ErrorText, Field, Loading, Modal, Pager, fmtDateTime, inr, useFetch } from '../components/ui';
+import { Badge, ErrorText, Field, Icon, Loading, Modal, Pager, downloadCsv, fmtDateTime, inr, istDateISO, label, useFetch } from '../components/ui';
 
 function RefundModal({ payment, onClose, onDone }) {
   const max = payment.amount - (payment.refund?.amount || 0);
@@ -53,29 +53,87 @@ export default function Payments() {
   const [refund, setRefund] = useState(null);
   const { data, error, loading, reload } = useFetch(() => api.get(`/admin/payments${qs({ status, page })}`), [status, page]);
 
+  const summary = data?.summary;
+
+  function handleExportCsv() {
+    if (!data?.payments?.length) return;
+    downloadCsv(
+      `d2cabs-payments-${istDateISO(0)}.csv`,
+      ['Date & Time', 'Booking ID', 'Customer', 'Phone', 'Amount (INR)', 'Refunded (INR)', 'Method', 'Status'],
+      data.payments.map((p) => [
+        fmtDateTime(p.paidAt || p.createdAt),
+        p.bookingId?.bookingId || '',
+        p.bookingId?.customerDetails?.name || '',
+        p.bookingId?.customerDetails?.phone || '',
+        Math.round(p.amount || 0),
+        Math.round(p.refund?.amount || 0),
+        p.method || '',
+        label(p.status),
+      ])
+    );
+  }
+
   return (
     <div className="flex flex-col gap-xl">
-      <div className="flex flex-wrap items-center gap-sm">
-        {FILTERS.map((s) => {
-          const active = status === s;
-          return (
-            <button
-              key={s || 'ALL'}
-              className={`px-md py-sm rounded-full text-label-sm transition-colors ${
-                active
-                  ? 'bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-semibold'
-                  : 'bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant'
-              }`}
-              type="button"
-              onClick={() => {
-                setStatus(s);
-                setPage(1);
-              }}
-            >
-              {s ? s[0] + s.slice(1).toLowerCase() : 'All'}
-            </button>
-          );
-        })}
+      {summary && (
+        <section className="grid grid-cols-1 sm:grid-cols-3 gap-lg">
+          <article className="bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-lg shadow-sm">
+            <div className="text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Net Collected</div>
+            <div className="text-headline-md font-headline font-bold text-success tabular-nums mt-xs">
+              {inr(summary.collected)}
+            </div>
+            <div className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-xs tabular-nums">
+              {summary.paidCount} completed payments
+            </div>
+          </article>
+          <article className="bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-lg shadow-sm">
+            <div className="text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Total Refunded</div>
+            <div className="text-headline-md font-headline font-bold text-info tabular-nums mt-xs">
+              {inr(summary.refunded)}
+            </div>
+          </article>
+          <article className="bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-lg shadow-sm">
+            <div className="text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Incomplete Checkouts</div>
+            <div className="text-headline-md font-headline font-bold text-warning tabular-nums mt-xs">
+              {inr(summary.pendingAmount)}
+            </div>
+          </article>
+        </section>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-md">
+        <div className="flex flex-wrap items-center gap-sm">
+          {FILTERS.map((s) => {
+            const active = status === s;
+            return (
+              <button
+                key={s || 'ALL'}
+                className={`px-md py-sm rounded-full text-label-sm transition-colors ${
+                  active
+                    ? 'bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-semibold'
+                    : 'bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant'
+                }`}
+                type="button"
+                onClick={() => {
+                  setStatus(s);
+                  setPage(1);
+                }}
+              >
+                {s ? s[0] + s.slice(1).toLowerCase() : 'All'}
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          className="inline-flex items-center gap-xs px-md py-sm rounded-sm border border-light-outline dark:border-dark-outline text-label-md hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant disabled:opacity-40"
+          disabled={!data?.payments?.length}
+          type="button"
+          onClick={handleExportCsv}
+        >
+          <Icon name="download" className="text-[17px]" />
+          <span>Export CSV</span>
+        </button>
       </div>
 
       <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">

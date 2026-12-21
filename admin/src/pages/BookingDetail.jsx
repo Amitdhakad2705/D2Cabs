@@ -1,7 +1,21 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api';
-import { Badge, ErrorText, Field, Icon, Loading, Modal, fmtDate, fmtDateTime, inr, label, useFetch } from '../components/ui';
+import {
+  Badge,
+  ErrorText,
+  Field,
+  Icon,
+  Loading,
+  Modal,
+  fmtDate,
+  fmtDateTime,
+  inr,
+  label,
+  telUrl,
+  useFetch,
+  whatsappUrl,
+} from '../components/ui';
 
 const TIMELINE_STEPS = [
   ['PENDING', 'Pending'],
@@ -264,6 +278,7 @@ export default function BookingDetail() {
     try {
       await fn();
       setModal(null);
+      window.dispatchEvent(new Event('admin-bookings-changed'));
       reload();
     } catch (e) {
       setMsg(e.message);
@@ -275,12 +290,20 @@ export default function BookingDetail() {
   const post = (path, body = {}) => run(() => api.post(`/admin/bookings/${b._id}/${path}`, body));
   const setStatus = (status, noteText = '') => post('status', { status, note: noteText });
 
+  const custPhoneHref = telUrl(b.customerDetails.phone);
+  const waMessage = b.driverSnapshot?.name
+    ? `Hello ${b.customerDetails.name}, your D2Cabs ride (${b.bookingId}) on ${fmtDate(b.journeyDate)} at ${b.journeyTime} (${b.pickup.address} -> ${b.drop.address}) has driver assigned:\nDriver: ${b.driverSnapshot.name} (${b.driverSnapshot.phone})\nCab: ${b.driverSnapshot.vehicleName || b.cabId?.name || 'Cab'} (${b.driverSnapshot.vehicleNumber || '—'})`
+    : st === 'CONFIRMED' && due > 0
+      ? `Hello ${b.customerDetails.name}, your D2Cabs booking ${b.bookingId} (${b.pickup.address} -> ${b.drop.address}, ${fmtDate(b.journeyDate)} ${b.journeyTime}) is confirmed! Total: ${inr(b.fare.finalAmount)}, Balance due: ${inr(due)}. Please complete payment from My Bookings.`
+      : `Hello ${b.customerDetails.name}, update for your D2Cabs booking ${b.bookingId} (${b.pickup.address} -> ${b.drop.address}, ${fmtDate(b.journeyDate)} ${b.journeyTime}) — Status: ${label(st)}.`;
+  const custWaHref = whatsappUrl(b.customerDetails.phone, waMessage);
+
   return (
     <div className="flex flex-col gap-xl">
       <div className="flex flex-wrap items-center justify-between gap-md">
         <div className="flex flex-wrap items-center gap-md">
           <Link
-            className="inline-flex items-center gap-xs px-sm py-xs rounded-sm border border-light-outline-variant dark:border-dark-outline-variant text-label-md hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant"
+            className="no-print inline-flex items-center gap-xs px-sm py-xs rounded-sm border border-light-outline-variant dark:border-dark-outline-variant text-label-md hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant"
             to="/bookings"
           >
             <Icon name="arrow_back" />
@@ -289,6 +312,37 @@ export default function BookingDetail() {
           <h2 className="font-headline text-headline-md font-mono">{b.bookingId}</h2>
           <Badge status={st} />
           <Badge status={b.paymentStatus} />
+        </div>
+
+        <div className="no-print flex flex-wrap items-center gap-sm">
+          {custPhoneHref && (
+            <a
+              className="inline-flex items-center gap-xs px-md py-xs rounded-sm border border-light-outline dark:border-dark-outline text-label-md hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant"
+              href={custPhoneHref}
+            >
+              <Icon name="call" className="text-[17px]" />
+              <span>Call Customer</span>
+            </a>
+          )}
+          {custWaHref && (
+            <a
+              className="inline-flex items-center gap-xs px-md py-xs rounded-sm bg-success-container text-on-success-container text-label-md font-semibold hover:opacity-90"
+              href={custWaHref}
+              rel="noreferrer"
+              target="_blank"
+            >
+              <Icon name="chat" className="text-[17px]" />
+              <span>{b.driverSnapshot?.name ? 'WhatsApp Driver Details' : 'WhatsApp Customer'}</span>
+            </a>
+          )}
+          <button
+            className="inline-flex items-center gap-xs px-md py-xs rounded-sm bg-taxi-amber hover:bg-taxi-amber-hover text-on-taxi-amber text-label-md font-semibold"
+            type="button"
+            onClick={() => window.print()}
+          >
+            <Icon name="print" className="text-[17px]" />
+            <span>Print Invoice</span>
+          </button>
         </div>
       </div>
 
@@ -513,7 +567,7 @@ export default function BookingDetail() {
           </div>
         </div>
 
-        <aside className="xl:col-span-4 bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-xl shadow-sm flex flex-col gap-md xl:sticky xl:top-24">
+        <aside className="no-print xl:col-span-4 bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-xl shadow-sm flex flex-col gap-md xl:sticky xl:top-24">
           <h3 className="text-title-md font-title">Operations actions</h3>
           <div className="flex flex-col gap-sm">
             {st === 'PENDING' && (

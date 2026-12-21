@@ -265,7 +265,7 @@ export const adminListPayments = asyncHandler(async (req, res) => {
   const filter = {};
   if (Object.values(PAYMENT_STATUS).includes(req.query.status)) filter.status = req.query.status;
   const { page, limit, skip } = parsePage(req.query);
-  const [payments, total] = await Promise.all([
+  const [payments, total, summaryRows] = await Promise.all([
     Payment.find(filter)
       .sort({ createdAt: -1 })
       .skip(skip)
@@ -273,8 +273,28 @@ export const adminListPayments = asyncHandler(async (req, res) => {
       .populate('bookingId', 'bookingId customerDetails.name customerDetails.phone bookingStatus')
       .lean(),
     Payment.countDocuments(filter),
+    Payment.aggregate([
+      {
+        $group: {
+          _id: '$status',
+          total: { $sum: '$amount' },
+          refunded: { $sum: { $ifNull: ['$refund.amount', 0] } },
+          count: { $sum: 1 },
+        },
+      },
+    ]),
   ]);
-  res.json({ success: true, payments, total, page, pages: Math.ceil(total / limit) || 1 });
+  const summaryMap = Object.fromEntries(summaryRows.map((r) => [r._id, r]));
+  const paidRow = summaryMap[PAYMENT_STATUS.PAID] || { total: 0, refunded: 0, count: 0 };
+  const refRow = summaryMap[PAYMENT_STATUS.REFUNDED] || { total: 0, refunded: 0, count: 0 };
+  const pendRow = summaryMap[PAYMENT_STATUS.PENDING] || { total: 0, refunded: 0, count: 0 };
+  const summary = {
+    collected: Math.max(0, (paidRow.total - paidRow.refunded) + (refRow.total - refRow.refunded)),
+    refunded: paidRow.refunded + refRow.refunded,
+    pendingAmount: pendRow.total,
+    paidCount: paidRow.count + refRow.count,
+  };
+  res.json({ success: true, payments, total, page, pages: Math.ceil(total / limit) || 1, summary });
 });
 
 // Refund an online payment (full or partial). Cash payments must be refunded outside the system.
