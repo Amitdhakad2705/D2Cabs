@@ -162,6 +162,7 @@ export default function HomeSections({ cabs, onChooseCab, onChooseService, onSel
                   <img
                     alt={cab.homeName}
                     decoding="async"
+                    loading="lazy"
                     src={cab.homeImg}
                     className="w-full h-full object-cover object-center transition-transform duration-300 hover:scale-[1.03]"
                   />

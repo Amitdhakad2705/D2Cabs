@@ -13,6 +13,30 @@ const METHODS = [
 
 const METHOD_LABELS = { upi: 'UPI', card: 'CARD', netbanking: 'NET BANKING', wallet: 'WALLET' };
 
+let razorpayLoadPromise = null;
+function loadRazorpayScript() {
+  if (typeof window.Razorpay === 'function') return Promise.resolve();
+  if (razorpayLoadPromise) return razorpayLoadPromise;
+  razorpayLoadPromise = new Promise((resolve, reject) => {
+    const existing = document.querySelector('script[src="https://checkout.razorpay.com/v1/checkout.js"]');
+    if (existing) {
+      existing.addEventListener('load', () => resolve(), { once: true });
+      existing.addEventListener('error', () => reject(new Error('Razorpay script failed to load.')), { once: true });
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.async = true;
+    script.onload = () => resolve();
+    script.onerror = () => {
+      razorpayLoadPromise = null;
+      reject(new Error('Secure payment service could not load. Check your internet connection and try again.'));
+    };
+    document.head.appendChild(script);
+  });
+  return razorpayLoadPromise;
+}
+
 export default function CheckoutScreen({ bookingInfo, onBack, onConfirmed }) {
   const [selectedMethod, setSelectedMethod] = useState('');
   const [breakdownOpen, setBreakdownOpen] = useState(false);
@@ -28,9 +52,12 @@ export default function CheckoutScreen({ bookingInfo, onBack, onConfirmed }) {
     api
       .get('/config')
       .then((cfg) => {
-        if (active && cfg?.demoPayment) {
+        if (!active) return;
+        if (cfg?.demoPayment) {
           setDemoPayment(true);
           setSelectedMethod((prev) => prev || 'upi');
+        } else {
+          loadRazorpayScript().catch(() => {});
         }
       })
       .catch(() => {});
@@ -81,7 +108,7 @@ export default function CheckoutScreen({ bookingInfo, onBack, onConfirmed }) {
         throw new Error(verification.message || 'Payment is not verified and captured yet. Booking is not confirmed.');
       }
 
-      const waitTargetMs = gatewayResponse.demoMode ? 2200 : 3000;
+      const waitTargetMs = gatewayResponse.demoMode ? 700 : 900;
       const remaining = Math.max(0, waitTargetMs - (Date.now() - startedAt));
       if (remaining) await new Promise((r) => setTimeout(r, remaining));
 
@@ -89,7 +116,12 @@ export default function CheckoutScreen({ bookingInfo, onBack, onConfirmed }) {
       const confirmedData = {
         ...bookingInfo,
         paymentVerified: true,
-        paymentStatus: gatewayResponse.demoMode ? 'Demo Test Paid' : 'Verified & Captured',
+        paymentStatus: gatewayResponse.demoMode
+          ? verification.paymentStatus === 'PAID'
+            ? 'Demo Test Paid (Full)'
+            : 'Demo Test Paid (Advance)'
+          : 'Verified & Captured',
+        isFullyPaid: verification.paymentStatus === 'PAID',
         paymentId: verification.paymentId || gatewayResponse.razorpay_payment_id,
         orderId: gatewayResponse.orderId || gatewayResponse.razorpay_order_id,
         bookingId: verification.bookingId || bookingInfo.bookingId || '',
@@ -105,7 +137,7 @@ export default function CheckoutScreen({ bookingInfo, onBack, onConfirmed }) {
         setBusy(false);
         setPendingRazorpayResponse(null);
         onConfirmed(confirmedData);
-      }, 1800);
+      }, 900);
     } catch (err) {
       setProcessingState('idle');
       setBusy(false);
@@ -125,8 +157,8 @@ export default function CheckoutScreen({ bookingInfo, onBack, onConfirmed }) {
       return;
     }
 
-    if (!bookingInfo.customerName || !bookingInfo.customerPhone || !(bookingInfo.finalAmount > 0)) {
-      setStatus({ message: 'Booking or payment details are incomplete. Please go back and check them.', type: 'error' });
+    if (!bookingInfo.bookingId || !bookingInfo.customerName || !bookingInfo.customerPhone || !(bookingInfo.finalAmount > 0)) {
+      setStatus({ message: 'Booking or payment details are incomplete. Please open your booking from My Bookings and try again.', type: 'error' });
       return;
     }
     if (!selectedMethod) {
@@ -148,6 +180,7 @@ export default function CheckoutScreen({ bookingInfo, onBack, onConfirmed }) {
 
       if (order.demoMode) {
         setDemoPayment(true);
+        setBusy(false);
         setStatus({ message: '', type: '' });
         setDemoGateway({
           orderId,
@@ -157,6 +190,7 @@ export default function CheckoutScreen({ bookingInfo, onBack, onConfirmed }) {
         return;
       }
 
+      await loadRazorpayScript();
       if (typeof window.Razorpay !== 'function') {
         throw new Error('Secure payment service could not load. Check your internet connection and try again.');
       }
@@ -457,6 +491,7 @@ export default function CheckoutScreen({ bookingInfo, onBack, onConfirmed }) {
                   onClick={async () => {
                     const pending = demoGateway;
                     setDemoGateway(null);
+                    setBusy(true);
                     await verifyAndConfirmPayment({
                       demoMode: true,
                       orderId: pending.orderId,

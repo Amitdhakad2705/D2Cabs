@@ -24,8 +24,23 @@ const settingSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+const SETTINGS_CACHE_TTL_MS = 60 * 1000;
+let cachedSettings = null;
+let cachedSettingsAt = 0;
+
+settingSchema.statics.clearCache = function () {
+  cachedSettings = null;
+  cachedSettingsAt = 0;
+};
+
 settingSchema.statics.getMain = async function () {
-  return this.findOneAndUpdate({ key: 'main' }, { $setOnInsert: { key: 'main' } }, { new: true, upsert: true });
+  if (cachedSettings && Date.now() - cachedSettingsAt < SETTINGS_CACHE_TTL_MS) {
+    return cachedSettings;
+  }
+  const doc = await this.findOneAndUpdate({ key: 'main' }, { $setOnInsert: { key: 'main' } }, { new: true, upsert: true });
+  cachedSettings = doc;
+  cachedSettingsAt = Date.now();
+  return doc;
 };
 
 export default mongoose.model('Setting', settingSchema);

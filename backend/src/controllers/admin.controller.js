@@ -339,6 +339,7 @@ export const updateSettings = asyncHandler(async (req, res) => {
     }
   }
   await settings.save();
+  Setting.clearCache();
   res.json({ success: true, settings });
 });
 
@@ -354,7 +355,7 @@ export const publicConfig = asyncHandler(async (_req, res) => {
     advancePercent: adv,
     pricingRules: s.pricingRules,
     payOptions,
-    demoPayment: !env.isProd && !razorpayConfigured(),
+    demoPayment: env.allowDemoPayment && !razorpayConfigured(),
     addons: Object.entries(ADDONS).map(([key, a]) => ({ key, ...a })),
   });
 });

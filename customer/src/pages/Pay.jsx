@@ -20,7 +20,14 @@ export default function Pay() {
   const [confirmedInfo, setConfirmedInfo] = useState(() => {
     try {
       const raw = sessionStorage.getItem(confirmedKey(bookingId));
-      return raw ? JSON.parse(raw) : null;
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      const ageMs = Date.now() - Number(parsed?.confirmedAt || 0);
+      if (!parsed?.isFullyPaid && ageMs > 15000) {
+        sessionStorage.removeItem(confirmedKey(bookingId));
+        return null;
+      }
+      return parsed;
     } catch {
       return null;
     }
@@ -129,12 +136,13 @@ export default function Pay() {
           bookingInfo={bookingInfo}
           onBack={() => navigate('/dashboard')}
           onConfirmed={(confirmed) => {
+            const payload = { ...confirmed, confirmedAt: Date.now() };
             try {
-              sessionStorage.setItem(confirmedKey(bookingId), JSON.stringify(confirmed));
+              sessionStorage.setItem(confirmedKey(bookingId), JSON.stringify(payload));
             } catch {
               // ignore quota error
             }
-            setConfirmedInfo(confirmed);
+            setConfirmedInfo(payload);
           }}
         />
       )}

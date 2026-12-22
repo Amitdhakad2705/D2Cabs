@@ -690,20 +690,20 @@ export default function Home() {
         <>
           <section aria-label="Book your ride" className="relative bg-navy-brand text-on-navy-brand overflow-hidden">
             <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(245,158,11,0.16),transparent_55%)] pointer-events-none" />
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 lg:py-16 relative z-10 flex flex-col lg:flex-row items-center gap-10 lg:gap-12">
-              <div className="w-full lg:w-[45%] space-y-6">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 lg:py-11 relative z-10 flex flex-col lg:flex-row items-center gap-8 lg:gap-10">
+              <div className="w-full lg:w-[46%] space-y-5">
                 <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-navy-hover border border-dark-border-strong text-taxi-amber text-label-sm tracking-wider uppercase">
                   <Icon name="verified" className="text-[15px]" />
                   <span>PREMIUM INDORE CAB SERVICE</span>
                 </div>
-                <h1 className="font-headline font-bold text-[34px] sm:text-[44px] leading-[1.12] tracking-tight">
+                <h1 className="font-headline font-bold text-[34px] sm:text-[42px] leading-[1.12] tracking-tight">
                   Your journey.
                   <span className="text-taxi-amber block mt-1">Our responsibility.</span>
                 </h1>
                 <p className="text-body-lg text-navy-muted max-w-lg">
                   Clean AC cabs, verified chauffeurs, and transparent INR fares for Outstation, Local &amp; Airport trips across Indore &amp; MP.
                 </p>
-                <div className="flex flex-wrap gap-3 pt-1">
+                <div className="flex flex-wrap gap-2.5 pt-1">
                   {['Verified Drivers', 'No Hidden Charges', '24×7 Support'].map((badge) => (
                     <div
                       key={badge}
@@ -716,8 +716,8 @@ export default function Home() {
                 </div>
               </div>
 
-              <div ref={homeCardRef} id="homeScreen" className="w-full lg:w-[55%] max-w-[560px]">
-                <div id="bookingForm" className="rounded-lg bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border border-light-border dark:border-dark-border shadow-xl p-5 sm:p-6 space-y-4">
+              <div ref={homeCardRef} id="homeScreen" className="w-full lg:w-[54%] max-w-[540px]">
+                <div id="bookingForm" className="rounded-lg bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border border-light-border dark:border-dark-border shadow-xl p-4 sm:p-5 space-y-3.5">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div>
                       <h2 className="font-headline text-headline-sm">Book Your Ride</h2>
@@ -809,7 +809,7 @@ export default function Home() {
                         title="Swap locations"
                         aria-label="Swap pickup and drop locations"
                         onClick={handleSwapLocations}
-                        className="absolute right-10 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-light-surface dark:bg-dark-surface border border-light-border-strong dark:border-dark-border-strong shadow-sm flex items-center justify-center hover:bg-taxi-amber-soft hover:text-on-taxi-amber-soft transition-colors"
+                        className="absolute right-12 top-1/2 -translate-y-1/2 z-10 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-light-surface dark:bg-dark-surface border border-light-border-strong dark:border-dark-border-strong shadow-sm flex items-center justify-center hover:bg-taxi-amber-soft hover:text-on-taxi-amber-soft transition-colors"
                       >
                         <Icon name="swap_vert" className="text-[19px]" />
                       </button>
@@ -833,7 +833,7 @@ export default function Home() {
                       />
                     </div>
 
-                    <div aria-label="Popular routes" className="flex flex-wrap items-center gap-2 py-0.5">
+                    <div aria-label="Popular routes" className="flex flex-wrap items-center gap-1.5">
                       <span className="text-label-sm text-light-muted dark:text-dark-muted shrink-0">Popular:</span>
                       {POPULAR_ROUTES.map((route) => {
                         const isPicked = fromLoc.label === route.from.label && toLoc.label === route.to.label;
@@ -842,7 +842,7 @@ export default function Home() {
                             key={route.id}
                             type="button"
                             onClick={() => handleApplyPopularRoute(route)}
-                            className={`inline-flex items-center px-3 min-h-[40px] py-1.5 rounded-full text-label-sm whitespace-nowrap transition-colors ${
+                            className={`inline-flex items-center px-2.5 min-h-[34px] py-1 rounded-full text-[12px] font-medium whitespace-nowrap transition-colors ${
                               isPicked
                                 ? 'bg-navy-brand text-on-navy-brand dark:bg-taxi-amber dark:text-on-taxi-amber'
                                 : 'bg-light-surface-variant dark:bg-dark-surface-variant hover:bg-taxi-amber-soft hover:text-on-taxi-amber-soft'

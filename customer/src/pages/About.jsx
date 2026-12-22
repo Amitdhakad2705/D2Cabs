@@ -70,6 +70,8 @@ export default function About() {
           <div className="lg:col-span-5 overflow-hidden rounded-lg bg-light-surface-variant dark:bg-dark-surface-variant">
             <img
               alt="D2Cabs cab service"
+              decoding="async"
+              loading="lazy"
               src="/images/img_n201.jpg"
               className="w-full h-64 sm:h-72 object-cover"
             />

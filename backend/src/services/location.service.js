@@ -108,8 +108,15 @@ async function searchPhoton(query) {
   );
 }
 
+async function runProvider(provider, query) {
+  const results = await provider(query);
+  if (!results.length) throw new Error('Empty geocode results');
+  return results;
+}
+
 /**
- * Resolves place autocomplete queries through ArcGIS with Nominatim and Photon fallbacks.
+ * Resolves place autocomplete queries by racing fast providers (ArcGIS & Photon)
+ * before falling back to Nominatim.
  */
 export async function searchLocations(rawQuery) {
   const query = String(rawQuery || '').trim();
@@ -119,15 +126,19 @@ export async function searchLocations(rawQuery) {
   const cached = getCached(cacheKey);
   if (cached) return cached;
 
-  for (const provider of [searchArcGis, searchNominatim, searchPhoton]) {
+  try {
+    const fast = await Promise.any([runProvider(searchArcGis, query), runProvider(searchPhoton, query)]);
+    setCached(cacheKey, fast);
+    return fast;
+  } catch {
     try {
-      const results = await provider(query);
-      if (results.length) {
-        setCached(cacheKey, results);
-        return results;
+      const fallback = await searchNominatim(query);
+      if (fallback.length) {
+        setCached(cacheKey, fallback);
+        return fallback;
       }
     } catch {
-      // Try next geocoding provider when one is slow or unavailable.
+      // Ignore fallback failures
     }
   }
 

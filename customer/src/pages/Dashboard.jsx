@@ -716,7 +716,7 @@ function LocationField({ kind, place, onChange, placeholder }) {
             onChange={(e) => handleInput(e.target.value)}
             onFocus={() => suggestions.length && setOpen(true)}
             onBlur={() => setTimeout(() => setOpen(false), 150)}
-            className="w-full rounded border border-light-border-strong dark:border-dark-border-strong bg-light-background dark:bg-dark-surface-variant pl-10 pr-3 py-2.5 text-[16px] sm:text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-taxi-amber"
+            className="w-full h-[44px] rounded border border-light-border-strong dark:border-dark-border-strong bg-light-background dark:bg-dark-surface-variant pl-10 pr-3 py-2 text-[16px] sm:text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-taxi-amber"
           />
         </div>
       </label>
@@ -777,6 +777,7 @@ function DashboardStats({ groups, addressCount, activeView, activeTab, onSelectC
       {
         key: 'scheduled',
         label: 'Active & Upcoming',
+        mobileLabel: 'Upcoming',
         value: String(upcomingCount),
         sub: 'Scheduled trips',
         cta: 'View trips',
@@ -816,23 +817,34 @@ function DashboardStats({ groups, addressCount, activeView, activeTab, onSelectC
           key={s.key}
           type="button"
           onClick={() => onSelectCard?.(s.key)}
-          className={`text-left bg-light-surface dark:bg-dark-surface border rounded-md p-4 flex flex-col gap-2 shadow-sm transition-all cursor-pointer hover:border-taxi-amber hover:shadow-md active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-taxi-amber ${
+          className={`text-left bg-light-surface dark:bg-dark-surface border rounded-md p-3.5 sm:p-4 flex flex-col justify-between gap-2 shadow-sm transition-all cursor-pointer hover:border-taxi-amber hover:shadow-md active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-taxi-amber ${
             s.isActive
               ? 'border-taxi-amber ring-1 ring-taxi-amber/40'
               : 'border-light-border dark:border-dark-border'
           }`}
         >
-          <div className="flex items-center justify-between gap-2 w-full">
-            <span className="text-label-md text-light-muted dark:text-dark-muted">{s.label}</span>
-            <span className={`w-8 h-8 rounded inline-flex items-center justify-center shrink-0 ${s.tone}`}>
-              <Icon name={s.icon} className="text-[18px]" />
+          <div className="flex items-center justify-between gap-1.5 w-full">
+            <span className="text-[12px] sm:text-label-md font-medium text-light-muted dark:text-dark-muted whitespace-nowrap truncate">
+              {s.mobileLabel ? (
+                <>
+                  <span className="sm:hidden">{s.mobileLabel}</span>
+                  <span className="hidden sm:inline">{s.label}</span>
+                </>
+              ) : (
+                s.label
+              )}
+            </span>
+            <span className={`w-7 h-7 sm:w-8 sm:h-8 rounded inline-flex items-center justify-center shrink-0 ${s.tone}`}>
+              <Icon name={s.icon} className="text-[16px] sm:text-[18px]" />
             </span>
           </div>
           <p className="font-headline text-headline-md sm:text-headline-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">
             {s.value}
           </p>
           <div className="flex items-center justify-between gap-1.5 w-full">
-            <span className="text-body-sm text-light-muted dark:text-dark-muted truncate">{s.sub}</span>
+            <span className="hidden sm:inline text-body-sm text-light-muted dark:text-dark-muted truncate">
+              {s.sub}
+            </span>
             <span className="inline-flex items-center gap-0.5 text-label-sm font-semibold text-taxi-amber shrink-0">
               <span>{s.cta}</span>
               <Icon name="chevron_right" className="text-[15px]" />
@@ -920,14 +932,14 @@ function BookingsView({ firstName, addresses, data, onViewReceipt, urlTab, onCha
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <section className="bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded-md p-5 flex flex-col gap-4 shadow-sm">
-        <div>
-          <h1 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+    <div className="flex flex-col gap-4 sm:gap-5">
+      <section className="bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded-md p-4 sm:p-5 flex flex-col gap-3 shadow-sm">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
+          <h1 className="font-headline text-headline-sm sm:text-headline-md text-light-on-surface dark:text-dark-on-surface">
             Hi, {firstName} — Where are you going today?
           </h1>
-          <p className="text-body-sm text-light-muted dark:text-dark-muted mt-0.5">
-            Instant city &amp; outstation cab booking across Indore and MP.
+          <p className="text-body-sm text-light-muted dark:text-dark-muted">
+            Instant city &amp; outstation booking across Indore &amp; MP.
           </p>
         </div>
 
@@ -971,7 +983,7 @@ function BookingsView({ firstName, addresses, data, onViewReceipt, urlTab, onCha
         )}
       </section>
 
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-1.5">
           {BOOKING_TABS.map((t) => {
             const isSelected = tab === t.key;

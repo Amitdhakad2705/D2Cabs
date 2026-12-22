@@ -30,7 +30,7 @@ const PAYABLE_STATUSES = [
 ];
 
 const DEMO_METHODS = new Set(['upi', 'card', 'netbanking', 'wallet']);
-const isDemoPaymentEnabled = () => !env.isProd && !razorpayConfigured();
+const isDemoPaymentEnabled = () => env.allowDemoPayment && !razorpayConfigured();
 
 /* ------------------------- Customer: create order ------------------------- */
 // The amount is worked out HERE from the booking in the database.
