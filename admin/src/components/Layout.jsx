@@ -155,17 +155,17 @@ export default function Layout() {
       </aside>
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="no-print h-16 bg-light-surface dark:bg-dark-surface border-b border-light-outline-variant dark:border-dark-outline-variant px-lg lg:px-2xl flex items-center justify-between gap-md sticky top-0 z-20">
-          <div className="flex items-center gap-md min-w-0">
+        <header className="no-print h-16 bg-light-surface dark:bg-dark-surface border-b border-light-outline-variant dark:border-dark-outline-variant px-md sm:px-lg lg:px-2xl flex items-center justify-between gap-sm sm:gap-md sticky top-0 z-20">
+          <div className="flex items-center gap-sm sm:gap-md min-w-0">
             <button
               aria-label="Open navigation"
-              className="lg:hidden w-9 h-9 rounded-sm border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-center text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant"
+              className="lg:hidden w-10 h-10 rounded-sm border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-center text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant shrink-0"
               type="button"
               onClick={() => setMenuOpen(true)}
             >
               <Icon name="menu" />
             </button>
-            <h1 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface truncate">
+            <h1 className="font-headline text-title-md sm:text-headline-md text-light-on-surface dark:text-dark-on-surface truncate">
               {pageTitle}
             </h1>
           </div>
@@ -195,7 +195,7 @@ export default function Layout() {
 
             {pendingCount > 0 && (
               <Link
-                className="inline-flex items-center gap-xs px-md py-xs rounded-full bg-warning-container text-on-warning-container text-label-sm font-semibold hover:opacity-90 transition-opacity whitespace-nowrap"
+                className="inline-flex items-center gap-xs px-2.5 sm:px-md py-1 rounded-full bg-warning-container text-on-warning-container text-label-sm font-semibold hover:opacity-90 transition-opacity whitespace-nowrap"
                 title="Pending booking requests awaiting approval"
                 to="/bookings?status=PENDING"
               >

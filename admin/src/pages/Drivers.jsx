@@ -287,22 +287,22 @@ export default function Drivers() {
       <ErrorText>{error || msg}</ErrorText>
 
       <section className="bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md shadow-sm overflow-hidden">
-        <div className="p-lg border-b border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap items-center justify-between gap-md">
-          <div className="flex flex-wrap items-center gap-sm flex-1 min-w-0">
+        <div className="p-lg border-b border-light-outline-variant dark:border-dark-outline-variant flex flex-col lg:flex-row lg:items-center lg:justify-between gap-md">
+          <div className="flex flex-wrap items-center gap-sm w-full lg:flex-1 min-w-0">
             <form
-              className="flex items-center gap-sm w-full sm:w-auto sm:min-w-[260px] max-w-sm"
+              className="flex items-center gap-sm w-full sm:w-auto sm:min-w-[260px] lg:max-w-sm"
               onSubmit={(e) => {
                 e.preventDefault();
                 updateParams({ q: q.trim(), page: '' });
               }}
             >
-              <div className="relative flex-1">
+              <div className="relative flex-1 min-w-0">
                 <Icon
                   className="text-title-md text-light-on-surface-variant dark:text-dark-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                   name="search"
                 />
                 <input
-                  className="pl-9 pr-8 py-sm"
+                  className="w-full pl-9 pr-8 py-sm"
                   placeholder="Search name, phone or plate…"
                   type="text"
                   value={q}
@@ -332,7 +332,7 @@ export default function Drivers() {
 
             <select
               aria-label="Filter drivers by status"
-              className="w-auto min-w-[130px] py-sm px-md"
+              className="flex-1 sm:flex-none w-auto min-w-[130px] py-sm px-md"
               value={statusFilter}
               onChange={(e) => {
                 updateParams({ status: e.target.value, page: '' });
@@ -347,7 +347,7 @@ export default function Drivers() {
 
             <select
               aria-label="Filter drivers by cab type"
-              className="w-auto min-w-[140px] py-sm px-md"
+              className="flex-1 sm:flex-none w-auto min-w-[140px] py-sm px-md"
               value={cabFilter}
               onChange={(e) => {
                 updateParams({ cabId: e.target.value, page: '' });
@@ -362,7 +362,7 @@ export default function Drivers() {
             </select>
           </div>
 
-          <div className="flex items-center gap-md shrink-0">
+          <div className="flex flex-wrap items-center justify-between lg:justify-end gap-md w-full lg:w-auto shrink-0">
             {data && (
               <span className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
                 Showing {data.drivers.length} of {data.total}

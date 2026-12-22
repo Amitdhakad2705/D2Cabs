@@ -229,22 +229,22 @@ export default function Bookings() {
       <ErrorText>{error || actionErr}</ErrorText>
 
       <section className="bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md shadow-sm overflow-hidden">
-        <div className="p-lg border-b border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap items-center justify-between gap-md">
-          <div className="flex flex-wrap items-center gap-sm flex-1 min-w-0">
+        <div className="p-lg border-b border-light-outline-variant dark:border-dark-outline-variant flex flex-col lg:flex-row lg:items-center lg:justify-between gap-md">
+          <div className="flex flex-wrap items-center gap-sm w-full lg:flex-1 min-w-0">
             <form
-              className="flex items-center gap-sm w-full sm:w-auto sm:min-w-[300px] max-w-md"
+              className="flex items-center gap-sm w-full sm:w-auto sm:min-w-[300px] lg:max-w-md"
               onSubmit={(e) => {
                 e.preventDefault();
                 updateParams({ q: q.trim(), page: '' });
               }}
             >
-              <div className="relative flex-1">
+              <div className="relative flex-1 min-w-0">
                 <Icon
                   className="text-title-md text-light-on-surface-variant dark:text-dark-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                   name="search"
                 />
                 <input
-                  className="pl-9 pr-8 py-sm"
+                  className="w-full pl-9 pr-8 py-sm"
                   placeholder="Search ID, name or phone…"
                   type="text"
                   value={q}
@@ -274,7 +274,7 @@ export default function Bookings() {
 
             <select
               aria-label="Filter by service type"
-              className="w-auto min-w-[140px] py-sm px-md"
+              className="flex-1 sm:flex-none w-auto min-w-[140px] py-sm px-md"
               value={serviceType}
               onChange={(e) => {
                 updateParams({ service: e.target.value, page: '' });
@@ -288,7 +288,7 @@ export default function Bookings() {
 
             <select
               aria-label="Filter by trip date"
-              className="w-auto min-w-[130px] py-sm px-md"
+              className="flex-1 sm:flex-none w-auto min-w-[130px] py-sm px-md"
               value={dateFilter}
               onChange={(e) => {
                 updateParams({ date: e.target.value, page: '' });
@@ -300,29 +300,31 @@ export default function Bookings() {
             </select>
           </div>
 
-          <div className="flex items-center gap-sm shrink-0">
+          <div className="flex flex-wrap items-center justify-between lg:justify-end gap-sm w-full lg:w-auto shrink-0">
             {data && (
               <span className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
                 Showing {data.bookings.length} of {data.total}
               </span>
             )}
-            <button
-              className="inline-flex items-center gap-xs px-md py-sm rounded-sm border border-light-outline dark:border-dark-outline text-label-md hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant disabled:opacity-40"
-              disabled={!data?.bookings?.length}
-              type="button"
-              onClick={handleExportCsv}
-            >
-              <Icon name="download" className="text-[17px]" />
-              <span>Export CSV</span>
-            </button>
-            <button
-              className="inline-flex items-center gap-xs px-md py-sm rounded-sm bg-taxi-amber hover:bg-taxi-amber-hover text-on-taxi-amber text-label-md font-semibold"
-              type="button"
-              onClick={() => setShowCreate(true)}
-            >
-              <Icon name="add" className="text-[17px]" />
-              <span>New booking</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-sm">
+              <button
+                className="inline-flex items-center gap-xs px-md py-sm rounded-sm border border-light-outline dark:border-dark-outline text-label-md hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant disabled:opacity-40"
+                disabled={!data?.bookings?.length}
+                type="button"
+                onClick={handleExportCsv}
+              >
+                <Icon name="download" className="text-[17px]" />
+                <span>Export CSV</span>
+              </button>
+              <button
+                className="inline-flex items-center gap-xs px-md py-sm rounded-sm bg-taxi-amber hover:bg-taxi-amber-hover text-on-taxi-amber text-label-md font-semibold"
+                type="button"
+                onClick={() => setShowCreate(true)}
+              >
+                <Icon name="add" className="text-[17px]" />
+                <span>New booking</span>
+              </button>
+            </div>
           </div>
         </div>
 

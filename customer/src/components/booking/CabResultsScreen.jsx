@@ -72,7 +72,7 @@ export default function CabResultsScreen({
 
         {/* Filter & Sort Toolbar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
+          <div className="flex flex-wrap items-center gap-2">
             {RESULT_FILTERS.map((f) => {
               const active = catFilter === f.key;
               return (
@@ -80,7 +80,7 @@ export default function CabResultsScreen({
                   key={f.key}
                   type="button"
                   onClick={() => setCatFilter(f.key)}
-                  className={`px-3.5 py-1.5 rounded-full text-label-md whitespace-nowrap border transition-colors ${
+                  className={`px-3.5 min-h-[40px] py-2 rounded-full text-label-md whitespace-nowrap border transition-colors ${
                     active
                       ? 'bg-navy-brand text-on-navy-brand border-navy-brand dark:bg-taxi-amber dark:text-on-taxi-amber dark:border-taxi-amber'
                       : 'bg-light-surface dark:bg-dark-surface border-light-border dark:border-dark-border text-light-muted dark:text-dark-muted hover:border-taxi-amber'
@@ -98,7 +98,7 @@ export default function CabResultsScreen({
               aria-label="Sort cabs"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
-              className="rounded border border-light-border-strong dark:border-dark-border-strong bg-light-surface dark:bg-dark-surface px-3 py-1.5 text-label-md text-light-on-surface dark:text-dark-on-surface focus:border-taxi-amber focus:ring-1 focus:ring-taxi-amber"
+              className="min-h-[40px] rounded border border-light-border-strong dark:border-dark-border-strong bg-light-surface dark:bg-dark-surface px-3 py-1.5 text-label-md text-light-on-surface dark:text-dark-on-surface focus:border-taxi-amber focus:ring-1 focus:ring-taxi-amber"
             >
               <option value="price_asc">Price: Low to High</option>
               <option value="rating_desc">Top Rated</option>

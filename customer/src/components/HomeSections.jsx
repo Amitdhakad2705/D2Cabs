@@ -127,7 +127,7 @@ export default function HomeSections({ cabs, onChooseCab, onChooseService, onSel
             </p>
           </div>
 
-          <div aria-label="Filter fleet by category" role="tablist" className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+          <div aria-label="Filter fleet by category" role="tablist" className="flex flex-wrap items-center gap-2">
             {FLEET_FILTERS.map((f) => {
               const active = fleetFilter === f.key;
               return (
@@ -137,7 +137,7 @@ export default function HomeSections({ cabs, onChooseCab, onChooseService, onSel
                   type="button"
                   aria-selected={active}
                   onClick={() => setFleetFilter(f.key)}
-                  className={`px-4 py-2 rounded-full text-label-md whitespace-nowrap border transition-all duration-150 ${
+                  className={`px-3.5 sm:px-4 min-h-[40px] py-2 rounded-full text-label-md whitespace-nowrap border transition-all duration-150 ${
                     active
                       ? 'bg-navy-brand text-on-navy-brand border-navy-brand dark:bg-taxi-amber dark:text-on-taxi-amber dark:border-taxi-amber shadow-sm'
                       : 'bg-light-surface dark:bg-dark-surface border-light-border dark:border-dark-border text-light-muted dark:text-dark-muted hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant'
@@ -173,7 +173,7 @@ export default function HomeSections({ cabs, onChooseCab, onChooseService, onSel
                     aria-label={saved ? `Remove ${cab.homeName} from wishlist` : `Add ${cab.homeName} to wishlist`}
                     aria-pressed={saved}
                     onClick={() => toggleWishlist(cab.homeName)}
-                    className={`absolute top-3 right-3 w-9 h-9 rounded-full flex items-center justify-center bg-light-surface/95 border border-light-border shadow-sm transition-transform active:scale-95 ${
+                    className={`absolute top-3 right-3 w-10 h-10 rounded-full flex items-center justify-center bg-light-surface/95 border border-light-border shadow-sm transition-transform active:scale-95 ${
                       saved ? 'text-error' : 'text-light-muted hover:text-error'
                     }`}
                   >

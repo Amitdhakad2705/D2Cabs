@@ -425,16 +425,16 @@ function BookingCard({ booking: b, group, rating, onChanged, onViewReceipt, onRe
 
       {/* 6-Step Progress Stepper */}
       {step !== undefined && (
-        <div className="bg-light-surface-variant dark:bg-dark-surface-variant rounded p-3 overflow-x-auto no-scrollbar">
-          <div className="flex items-center justify-between gap-2 min-w-[540px]">
+        <div className="bg-light-surface-variant dark:bg-dark-surface-variant rounded p-3">
+          <div className="grid grid-cols-3 gap-x-2 gap-y-2.5 sm:flex sm:items-center sm:justify-between sm:gap-2">
             {TRIP_STEPS.map((label, idx) => {
               const isDone = idx <= step;
               const isCurrent = idx === step;
               return (
-                <div key={label} className="flex items-center gap-2 flex-1 last:flex-none">
-                  <div className="flex items-center gap-1.5 shrink-0">
+                <div key={label} className="flex items-center gap-1.5 sm:gap-2 sm:flex-1 sm:last:flex-none min-w-0">
+                  <div className="flex items-center gap-1.5 min-w-0 sm:shrink-0">
                     <span
-                      className={`w-5 h-5 rounded-full inline-flex items-center justify-center text-label-sm tabular-nums ${
+                      className={`w-5 h-5 rounded-full inline-flex items-center justify-center text-label-sm tabular-nums shrink-0 ${
                         isCurrent
                           ? 'bg-taxi-amber text-on-taxi-amber ring-2 ring-taxi-amber-soft font-bold'
                           : isDone
@@ -445,7 +445,7 @@ function BookingCard({ booking: b, group, rating, onChanged, onViewReceipt, onRe
                       {isDone && !isCurrent ? <Icon name="check" className="text-[13px]" /> : idx + 1}
                     </span>
                     <span
-                      className={`text-label-sm whitespace-nowrap ${
+                      className={`text-[11px] sm:text-label-sm leading-tight truncate sm:whitespace-nowrap ${
                         isCurrent
                           ? 'text-light-on-surface dark:text-dark-on-surface font-bold'
                           : isDone
@@ -458,7 +458,7 @@ function BookingCard({ booking: b, group, rating, onChanged, onViewReceipt, onRe
                   </div>
                   {idx < TRIP_STEPS.length - 1 && (
                     <div
-                      className={`h-0.5 flex-1 rounded-full ${
+                      className={`hidden sm:block h-0.5 flex-1 rounded-full ${
                         idx < step ? 'bg-success' : 'bg-light-border-strong dark:bg-dark-border-strong'
                       }`}
                     />
@@ -906,7 +906,7 @@ function BookingsView({ firstName, addresses, data, onViewReceipt, urlTab, onCha
                 key={t.key}
                 type="button"
                 onClick={() => selectTab(t.key)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded text-label-md whitespace-nowrap shrink-0 border transition-colors ${
+                className={`inline-flex items-center gap-1.5 min-h-[40px] px-3 py-2 sm:px-3.5 rounded text-label-md whitespace-nowrap shrink-0 border transition-colors ${
                   isSelected
                     ? 'bg-navy-brand dark:bg-taxi-amber border-navy-brand dark:border-taxi-amber text-on-navy-brand dark:text-on-taxi-amber'
                     : 'bg-light-surface dark:bg-dark-surface border-light-border dark:border-dark-border text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant'
@@ -1043,7 +1043,7 @@ function NotificationsView({ onUnreadChange }) {
           <button
             type="button"
             onClick={markAll}
-            className="px-3.5 py-2 rounded border border-light-border-strong dark:border-dark-border-strong text-label-md font-semibold hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant"
+            className="px-4 min-h-[40px] py-2 rounded border border-light-border-strong dark:border-dark-border-strong text-label-md font-semibold hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant"
           >
             Mark all as read
           </button>
@@ -1639,7 +1639,7 @@ export default function Dashboard() {
                     role="tab"
                     aria-selected={isActive}
                     onClick={() => selectView(item.key)}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-label-md whitespace-nowrap shrink-0 border transition-colors ${
+                    className={`inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-full text-label-md whitespace-nowrap shrink-0 border transition-colors ${
                       isActive
                         ? 'bg-taxi-amber border-taxi-amber text-on-taxi-amber'
                         : 'bg-light-surface dark:bg-dark-surface border-light-border dark:border-dark-border text-light-on-surface dark:text-dark-on-surface'
@@ -1662,7 +1662,7 @@ export default function Dashboard() {
               <button
                 type="button"
                 onClick={handleLogout}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-label-md whitespace-nowrap shrink-0 border border-error text-error bg-light-surface dark:bg-dark-surface"
+                className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-full text-label-md whitespace-nowrap shrink-0 border border-error text-error bg-light-surface dark:bg-dark-surface"
               >
                 <Icon name="logout" className="text-[17px]" />
                 <span>Log Out</span>

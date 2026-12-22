@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import Icon from '../Icon';
 
-const PROGRESS_LABELS = ['Trip Details', 'Select Cab', 'Your Details', 'Payment'];
+const PROGRESS_STEPS = [
+  { full: 'Trip Details', short: 'Trip' },
+  { full: 'Select Cab', short: 'Cab' },
+  { full: 'Your Details', short: 'Details' },
+  { full: 'Payment', short: 'Pay' },
+];
 
 export function BookingStageHeader({ step, routeLine, timeLine, onBack, onEditBooking }) {
   return (
@@ -36,13 +41,13 @@ export function BookingStageHeader({ step, routeLine, timeLine, onBack, onEditBo
           )}
         </div>
 
-        <div aria-label={`Booking progress: step ${step} of 4`} className="grid grid-cols-4 gap-2 pt-1">
-          {PROGRESS_LABELS.map((label, idx) => {
+        <div aria-label={`Booking progress: step ${step} of 4`} className="grid grid-cols-4 gap-1.5 sm:gap-2 pt-1">
+          {PROGRESS_STEPS.map((item, idx) => {
             const num = idx + 1;
             const done = num < step;
             const active = num === step;
             return (
-              <div key={label} className="flex items-center gap-2 min-w-0">
+              <div key={item.full} className="flex items-center gap-1.5 sm:gap-2 min-w-0">
                 <span
                   className={`w-6 h-6 rounded-full text-label-sm font-bold flex items-center justify-center shrink-0 tabular-nums ${
                     done
@@ -59,7 +64,8 @@ export function BookingStageHeader({ step, routeLine, timeLine, onBack, onEditBo
                     active ? 'text-taxi-amber font-semibold' : done ? 'text-on-navy-brand' : 'text-navy-muted'
                   }`}
                 >
-                  {label}
+                  <span className="sm:hidden">{item.short}</span>
+                  <span className="hidden sm:inline">{item.full}</span>
                 </span>
               </div>
             );
@@ -251,7 +257,7 @@ export function DetailsTabs({ perKmRate = 14 }) {
 
   return (
     <div className="rounded-lg bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border overflow-hidden shadow-sm">
-      <div className="flex overflow-x-auto no-scrollbar border-b border-light-border dark:border-dark-border">
+      <div className="grid grid-cols-4 border-b border-light-border dark:border-dark-border">
         {DETAILS_TABS.map((tab) => {
           const active = activeTab === tab.key;
           return (
@@ -259,7 +265,7 @@ export function DetailsTabs({ perKmRate = 14 }) {
               key={tab.key}
               type="button"
               onClick={() => setActiveTab(tab.key)}
-              className={`px-5 py-3.5 text-label-lg whitespace-nowrap border-b-2 transition-colors ${
+              className={`px-1.5 sm:px-5 min-h-[44px] py-2.5 text-[12px] sm:text-label-lg whitespace-nowrap text-center flex items-center justify-center border-b-2 transition-colors ${
                 active
                   ? 'border-taxi-amber text-on-taxi-amber-soft dark:text-taxi-amber font-semibold'
                   : 'border-transparent text-light-muted dark:text-dark-muted hover:text-light-on-surface dark:hover:text-dark-on-surface'

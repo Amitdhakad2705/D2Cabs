@@ -749,7 +749,7 @@ export default function Home() {
                         key={t.key}
                         type="button"
                         onClick={() => handleSelectServiceTab(t.key)}
-                        className={`py-2 rounded text-label-lg transition-colors ${
+                        className={`min-h-[44px] py-2.5 rounded text-label-lg transition-colors ${
                           serviceTab === t.key
                             ? 'bg-navy-brand text-on-navy-brand dark:bg-taxi-amber dark:text-on-taxi-amber shadow-sm'
                             : 'text-light-muted dark:text-dark-muted hover:text-light-on-surface dark:hover:text-dark-on-surface'
@@ -770,7 +770,7 @@ export default function Home() {
                           key={m.key}
                           type="button"
                           onClick={() => handleSelectTripMode(m.key)}
-                          className={`px-3.5 py-1.5 rounded-full text-label-md border transition-colors ${
+                          className={`px-4 min-h-[40px] py-2 rounded-full text-label-md border transition-colors ${
                             tripMode === m.key
                               ? 'bg-taxi-amber-soft border-taxi-amber text-on-taxi-amber-soft'
                               : 'border-light-border dark:border-dark-border text-light-muted dark:text-dark-muted hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant'
@@ -809,7 +809,7 @@ export default function Home() {
                         title="Swap locations"
                         aria-label="Swap pickup and drop locations"
                         onClick={handleSwapLocations}
-                        className="absolute right-10 top-1/2 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-light-surface dark:bg-dark-surface border border-light-border-strong dark:border-dark-border-strong shadow-sm flex items-center justify-center hover:bg-taxi-amber-soft hover:text-on-taxi-amber-soft transition-colors"
+                        className="absolute right-10 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-light-surface dark:bg-dark-surface border border-light-border-strong dark:border-dark-border-strong shadow-sm flex items-center justify-center hover:bg-taxi-amber-soft hover:text-on-taxi-amber-soft transition-colors"
                       >
                         <Icon name="swap_vert" className="text-[19px]" />
                       </button>
@@ -833,7 +833,7 @@ export default function Home() {
                       />
                     </div>
 
-                    <div aria-label="Popular routes" className="flex flex-wrap items-center gap-1.5 py-0.5">
+                    <div aria-label="Popular routes" className="flex flex-wrap items-center gap-2 py-0.5">
                       <span className="text-label-sm text-light-muted dark:text-dark-muted shrink-0">Popular:</span>
                       {POPULAR_ROUTES.map((route) => {
                         const isPicked = fromLoc.label === route.from.label && toLoc.label === route.to.label;
@@ -842,7 +842,7 @@ export default function Home() {
                             key={route.id}
                             type="button"
                             onClick={() => handleApplyPopularRoute(route)}
-                            className={`px-2.5 py-1 rounded-full text-label-sm whitespace-nowrap transition-colors ${
+                            className={`inline-flex items-center px-3 min-h-[40px] py-1.5 rounded-full text-label-sm whitespace-nowrap transition-colors ${
                               isPicked
                                 ? 'bg-navy-brand text-on-navy-brand dark:bg-taxi-amber dark:text-on-taxi-amber'
                                 : 'bg-light-surface-variant dark:bg-dark-surface-variant hover:bg-taxi-amber-soft hover:text-on-taxi-amber-soft'
