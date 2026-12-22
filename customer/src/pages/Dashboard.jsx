@@ -8,6 +8,7 @@ import AuthModal from '../components/AuthModal';
 import Icon from '../components/Icon';
 
 const BOOKING_TABS = [
+  { key: 'all', label: 'All' },
   { key: 'active', label: 'Active' },
   { key: 'upcoming', label: 'Upcoming' },
   { key: 'completed', label: 'Completed' },
@@ -445,7 +446,7 @@ function BookingCard({ booking: b, group, rating, onChanged, onViewReceipt, onRe
                       {isDone && !isCurrent ? <Icon name="check" className="text-[13px]" /> : idx + 1}
                     </span>
                     <span
-                      className={`text-[11px] sm:text-label-sm leading-tight truncate sm:whitespace-nowrap ${
+                      className={`text-[11px] sm:text-label-sm leading-tight sm:whitespace-nowrap ${
                         isCurrent
                           ? 'text-light-on-surface dark:text-dark-on-surface font-bold'
                           : isDone
@@ -755,27 +756,73 @@ function useMyBookings() {
   return { ...state, reload: load };
 }
 
-function DashboardStats({ groups, addressCount }) {
+function DashboardStats({ groups, addressCount, activeView, activeTab, onSelectCard }) {
   const stats = useMemo(() => {
     const all = groups ? Object.values(groups).flat() : [];
-    const upcomingCount = groups ? (groups.active?.length || 0) + (groups.upcoming?.length || 0) : 0;
+    const activeLen = groups?.active?.length || 0;
+    const upcomingLen = groups?.upcoming?.length || 0;
+    const upcomingCount = activeLen + upcomingLen;
     const totalPaid = all.reduce((sum, b) => sum + (b.paidAmount || 0), 0);
     return [
-      { label: 'Total Rides', value: String(all.length), sub: 'All time bookings', icon: 'local_taxi', tone: 'bg-taxi-amber-soft text-on-taxi-amber-soft' },
-      { label: 'Active & Upcoming', value: String(upcomingCount), sub: 'Scheduled trips', icon: 'schedule', tone: 'bg-info-soft text-on-info-soft' },
-      { label: 'Total Paid', value: inr(totalPaid), sub: 'Verified payments', icon: 'verified', tone: 'bg-success-soft text-on-success-soft' },
-      { label: 'Saved Places', value: String(addressCount), sub: 'Quick-fill addresses', icon: 'bookmark', tone: 'bg-purple-soft text-on-purple-soft' },
+      {
+        key: 'total',
+        label: 'Total Rides',
+        value: String(all.length),
+        sub: 'All time bookings',
+        cta: 'View all',
+        icon: 'local_taxi',
+        tone: 'bg-taxi-amber-soft text-on-taxi-amber-soft',
+        isActive: activeView === 'bookings' && activeTab === 'all',
+      },
+      {
+        key: 'scheduled',
+        label: 'Active & Upcoming',
+        value: String(upcomingCount),
+        sub: 'Scheduled trips',
+        cta: 'View trips',
+        icon: 'schedule',
+        tone: 'bg-info-soft text-on-info-soft',
+        isActive:
+          activeView === 'bookings' &&
+          (activeTab === 'scheduled' || activeTab === 'active' || activeTab === 'upcoming'),
+      },
+      {
+        key: 'payments',
+        label: 'Total Paid',
+        value: inr(totalPaid),
+        sub: 'Verified payments',
+        cta: 'Details',
+        icon: 'verified',
+        tone: 'bg-success-soft text-on-success-soft',
+        isActive: activeView === 'payments',
+      },
+      {
+        key: 'addresses',
+        label: 'Saved Places',
+        value: String(addressCount),
+        sub: 'Quick addresses',
+        cta: 'Manage',
+        icon: 'bookmark',
+        tone: 'bg-purple-soft text-on-purple-soft',
+        isActive: activeView === 'addresses',
+      },
     ];
-  }, [groups, addressCount]);
+  }, [groups, addressCount, activeView, activeTab]);
 
   return (
     <section aria-label="Account summary" className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
       {stats.map((s) => (
-        <article
-          key={s.label}
-          className="bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded-md p-4 flex flex-col gap-2 shadow-sm"
+        <button
+          key={s.key}
+          type="button"
+          onClick={() => onSelectCard?.(s.key)}
+          className={`text-left bg-light-surface dark:bg-dark-surface border rounded-md p-4 flex flex-col gap-2 shadow-sm transition-all cursor-pointer hover:border-taxi-amber hover:shadow-md active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-taxi-amber ${
+            s.isActive
+              ? 'border-taxi-amber ring-1 ring-taxi-amber/40'
+              : 'border-light-border dark:border-dark-border'
+          }`}
         >
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-2 w-full">
             <span className="text-label-md text-light-muted dark:text-dark-muted">{s.label}</span>
             <span className={`w-8 h-8 rounded inline-flex items-center justify-center shrink-0 ${s.tone}`}>
               <Icon name={s.icon} className="text-[18px]" />
@@ -784,15 +831,21 @@ function DashboardStats({ groups, addressCount }) {
           <p className="font-headline text-headline-md sm:text-headline-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">
             {s.value}
           </p>
-          <p className="text-body-sm text-light-muted dark:text-dark-muted">{s.sub}</p>
-        </article>
+          <div className="flex items-center justify-between gap-1.5 w-full">
+            <span className="text-body-sm text-light-muted dark:text-dark-muted truncate">{s.sub}</span>
+            <span className="inline-flex items-center gap-0.5 text-label-sm font-semibold text-taxi-amber shrink-0">
+              <span>{s.cta}</span>
+              <Icon name="chevron_right" className="text-[15px]" />
+            </span>
+          </div>
+        </button>
       ))}
     </section>
   );
 }
 
 function BookingsView({ firstName, addresses, data, onViewReceipt, urlTab, onChangeTab }) {
-  const validTab = BOOKING_TABS.some((t) => t.key === urlTab) ? urlTab : null;
+  const validTab = BOOKING_TABS.some((t) => t.key === urlTab) || urlTab === 'scheduled' ? urlTab : null;
   const [tab, setTab] = useState(validTab || 'active');
   const [search, setSearch] = useState('');
   const pickedDefaultRef = useRef(Boolean(validTab));
@@ -801,8 +854,11 @@ function BookingsView({ firstName, addresses, data, onViewReceipt, urlTab, onCha
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (validTab && validTab !== tab) setTab(validTab);
-  }, [validTab, tab]);
+    if (validTab) {
+      pickedDefaultRef.current = true;
+      setTab(validTab);
+    }
+  }, [validTab]);
 
   useEffect(() => {
     if (pickedDefaultRef.current || !data.groups || validTab) return;
@@ -818,11 +874,28 @@ function BookingsView({ firstName, addresses, data, onViewReceipt, urlTab, onCha
     onChangeTab?.(nextTab);
   }
 
-  const rawList = data.groups ? data.groups[tab] : [];
+  const allEntries = useMemo(() => {
+    if (!data.groups) return [];
+    return ['active', 'upcoming', 'completed', 'cancelled']
+      .flatMap((groupKey) => (data.groups[groupKey] || []).map((booking) => ({ booking, group: groupKey })))
+      .sort(
+        (a, b) =>
+          new Date(b.booking.createdAt || b.booking.journeyDate || 0) -
+          new Date(a.booking.createdAt || a.booking.journeyDate || 0)
+      );
+  }, [data.groups]);
+
+  const rawList = useMemo(() => {
+    if (!data.groups) return [];
+    if (tab === 'all') return allEntries;
+    if (tab === 'scheduled') return allEntries.filter((e) => e.group === 'active' || e.group === 'upcoming');
+    return (data.groups[tab] || []).map((booking) => ({ booking, group: tab }));
+  }, [allEntries, data.groups, tab]);
+
   const q = search.trim().toLowerCase();
   const list = q
     ? rawList.filter(
-        (b) =>
+        ({ booking: b }) =>
           (b.bookingId || '').toLowerCase().includes(q) ||
           (b.pickup?.address || '').toLowerCase().includes(q) ||
           (b.drop?.address || '').toLowerCase().includes(q) ||
@@ -833,6 +906,8 @@ function BookingsView({ firstName, addresses, data, onViewReceipt, urlTab, onCha
   const emptyText = q
     ? `No bookings match "${search.trim()}".`
     : {
+        all: 'You have no bookings yet.',
+        scheduled: 'No active or upcoming trips right now.',
         active: 'No active booking right now.',
         upcoming: 'No upcoming bookings.',
         completed: "You haven't completed a ride yet.",
@@ -900,7 +975,12 @@ function BookingsView({ firstName, addresses, data, onViewReceipt, urlTab, onCha
         <div className="flex flex-wrap items-center gap-1.5">
           {BOOKING_TABS.map((t) => {
             const isSelected = tab === t.key;
-            const count = data.groups ? data.groups[t.key].length : 0;
+            const count =
+              t.key === 'all'
+                ? allEntries.length
+                : data.groups
+                  ? data.groups[t.key].length
+                  : 0;
             return (
               <button
                 key={t.key}
@@ -943,6 +1023,21 @@ function BookingsView({ firstName, addresses, data, onViewReceipt, urlTab, onCha
         </div>
       </div>
 
+      {tab === 'scheduled' && (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-md bg-info-soft/50 dark:bg-dark-surface-variant border border-info/30 text-body-sm">
+          <span className="font-medium text-light-on-surface dark:text-dark-on-surface">
+            Showing Active &amp; Upcoming scheduled trips ({rawList.length})
+          </span>
+          <button
+            type="button"
+            onClick={() => selectTab('all')}
+            className="text-label-md font-semibold text-taxi-amber hover:underline"
+          >
+            Show all rides
+          </button>
+        </div>
+      )}
+
       {data.loading ? (
         <div className="space-y-4">
           {[1, 2].map((n) => (
@@ -982,7 +1077,7 @@ function BookingsView({ firstName, addresses, data, onViewReceipt, urlTab, onCha
             <Icon name={tab === 'cancelled' ? 'block' : 'directions_car'} className="text-[24px]" />
           </span>
           <p className="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface">{emptyText}</p>
-          {!q && (tab === 'active' || tab === 'upcoming') && (
+          {!q && (tab === 'active' || tab === 'upcoming' || tab === 'all' || tab === 'scheduled') && (
             <Link
               to="/#homeScreen"
               className="px-4 py-2 rounded bg-taxi-amber hover:bg-taxi-amber-hover text-on-taxi-amber font-semibold text-label-md transition-colors"
@@ -993,11 +1088,11 @@ function BookingsView({ firstName, addresses, data, onViewReceipt, urlTab, onCha
         </div>
       ) : (
         <div className="flex flex-col gap-4">
-          {list.map((b) => (
+          {list.map(({ booking: b, group }) => (
             <BookingCard
               key={b._id}
               booking={b}
-              group={tab}
+              group={group}
               rating={data.ratings[b._id]}
               onChanged={data.reload}
               onRebook={(item) => handoffBookingLocations(item.pickup, item.drop, navigate)}
@@ -1217,54 +1312,109 @@ function AddressesView({ user, setUser }) {
   );
 }
 
-function PaymentsView({ data }) {
+function PaymentsView({ data, onViewReceipt }) {
   const all = data.groups ? Object.values(data.groups).flat() : [];
-  const rows = all.filter(
-    (b) => b.paidAmount > 0 || b.paymentStatus === 'PENDING' || b.paymentStatus === 'PARTIALLY_PAID'
-  );
+  const rows = all
+    .filter((b) => b.paidAmount > 0 || b.paymentStatus === 'PENDING' || b.paymentStatus === 'PARTIALLY_PAID')
+    .sort((a, b) => new Date(b.updatedAt || b.createdAt || b.journeyDate || 0) - new Date(a.updatedAt || a.createdAt || a.journeyDate || 0));
+  const totalPaid = all.reduce((sum, b) => sum + (b.paidAmount || 0), 0);
+  const paidTrips = all.filter((b) => b.paidAmount > 0).length;
+
   return (
-    <section className="bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded-md p-6 space-y-4 shadow-sm">
-      <div>
-        <h2 className="font-headline text-headline-md">Payment History</h2>
-        <p className="text-body-sm text-light-muted dark:text-dark-muted">All trip payments and pending balances.</p>
+    <section className="bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded-md p-5 sm:p-6 space-y-4 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="font-headline text-headline-md">Payment History</h2>
+          <p className="text-body-sm text-light-muted dark:text-dark-muted">
+            Date-wise breakdown of all verified trip payments and pending balances.
+          </p>
+        </div>
+        {!data.loading && (
+          <div className="px-3.5 py-2 rounded-md bg-success-soft text-on-success-soft text-label-md font-semibold tabular-nums">
+            Total Verified: {inr(totalPaid)} ({paidTrips} {paidTrips === 1 ? 'ride' : 'rides'})
+          </div>
+        )}
       </div>
       {data.loading && <p className="text-body-md text-light-muted dark:text-dark-muted py-6">Loading…</p>}
       {!data.loading && rows.length === 0 && (
         <p className="text-body-md text-light-muted dark:text-dark-muted py-6">No payments yet.</p>
       )}
       <div className="space-y-3">
-        {rows.map((b) => (
-          <div
-            key={b._id}
-            className="p-4 rounded-md border border-light-border dark:border-dark-border bg-light-background dark:bg-dark-background flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-          >
-            <div className="space-y-1 min-w-0">
-              <span className="font-mono text-mono-sm font-semibold">{b.bookingId}</span>
-              <p className="text-body-md font-medium truncate">
-                {b.pickup.address} → {b.drop.address}
-              </p>
-              <p className="text-body-sm text-light-muted dark:text-dark-muted tabular-nums">
-                Paid {inr(b.paidAmount)} of {inr(b.fare.finalAmount)} ·{' '}
-                {b.paymentStatus.replace(/_/g, ' ').toLowerCase()}
-              </p>
+        {rows.map((b) => {
+          const paymentStatusLabel =
+            b.paymentStatus === 'NOT_REQUESTED'
+              ? 'Awaiting Approval'
+              : b.paymentStatus.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+          const paidDate = b.updatedAt || b.createdAt || b.journeyDate;
+          return (
+            <div
+              key={b._id}
+              className="p-4 rounded-md border border-light-border dark:border-dark-border bg-light-background dark:bg-dark-background flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            >
+              <div className="space-y-1.5 min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-mono-sm font-semibold">{b.bookingId}</span>
+                  <span className={`px-2 py-0.5 rounded-full text-label-sm ${badgeToneClasses(b.paymentStatus)}`}>
+                    {paymentStatusLabel}
+                  </span>
+                  <span className="text-body-sm text-light-muted dark:text-dark-muted">
+                    {b.cabId ? `${b.cabId.name} · ` : ''}
+                    {tripLabel(b)}
+                  </span>
+                </div>
+                <p className="text-body-md font-medium truncate">
+                  {b.pickup.address} → {b.drop.address}
+                </p>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-body-sm text-light-muted dark:text-dark-muted tabular-nums">
+                  <span className="inline-flex items-center gap-1">
+                    <Icon name="calendar_today" className="text-[14px] text-taxi-amber" />
+                    Trip: {fmtDate(b.journeyDate)}, {fmtTime(b.journeyTime)}
+                  </span>
+                  {b.paidAmount > 0 && paidDate && (
+                    <span className="inline-flex items-center gap-1">
+                      <Icon name="event_available" className="text-[14px] text-success" />
+                      Paid on: {fmtDate(paidDate)}
+                    </span>
+                  )}
+                </div>
+                <p className="text-body-sm tabular-nums">
+                  <span className="font-semibold text-success">Paid {inr(b.paidAmount)}</span>{' '}
+                  <span className="text-light-muted dark:text-dark-muted">of {inr(b.fare.finalAmount)}</span>
+                  {b.balanceDue > 0 && (
+                    <span className="text-warning font-semibold"> · Balance due {inr(b.balanceDue)}</span>
+                  )}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-center">
+                {b.paidAmount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => onViewReceipt?.(b)}
+                    className="px-3.5 min-h-[40px] rounded border border-light-border-strong dark:border-dark-border-strong hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-label-md font-semibold inline-flex items-center gap-1.5 transition-colors"
+                  >
+                    <Icon name="receipt_long" className="text-[17px]" />
+                    <span>Receipt</span>
+                  </button>
+                )}
+                {PAYABLE.includes(b.bookingStatus) && b.balanceDue > 0 && (
+                  <Link
+                    to={`/pay/${b.bookingId}`}
+                    onClick={() => {
+                      try {
+                        sessionStorage.removeItem(`d2cabsConfirmedPay:${b.bookingId}`);
+                      } catch {
+                        // ignore
+                      }
+                    }}
+                    className="px-4 min-h-[40px] inline-flex items-center rounded bg-taxi-amber hover:bg-taxi-amber-hover text-on-taxi-amber font-semibold text-label-md shrink-0"
+                  >
+                    Pay {inr(b.balanceDue)}
+                  </Link>
+                )}
+              </div>
             </div>
-            {PAYABLE.includes(b.bookingStatus) && b.balanceDue > 0 && (
-              <Link
-                to={`/pay/${b.bookingId}`}
-                onClick={() => {
-                  try {
-                    sessionStorage.removeItem(`d2cabsConfirmedPay:${b.bookingId}`);
-                  } catch {
-                    // ignore
-                  }
-                }}
-                className="px-4 py-2 rounded bg-taxi-amber hover:bg-taxi-amber-hover text-on-taxi-amber font-semibold text-label-md shrink-0 self-start sm:self-center"
-              >
-                Pay {inr(b.balanceDue)}
-              </Link>
-            )}
-          </div>
-        ))}
+          );
+        })}
       </div>
     </section>
   );
@@ -1474,6 +1624,7 @@ export default function Dashboard() {
   const [view, setView] = useState(validView);
   const [unread, setUnread] = useState(0);
   const [receiptBooking, setReceiptBooking] = useState(null);
+  const viewSectionRef = useRef(null);
   const bookings = useMyBookings();
 
   useEffect(() => {
@@ -1493,6 +1644,30 @@ export default function Dashboard() {
     if (view !== 'bookings') next.view = view;
     if (nextTab) next.tab = nextTab;
     setSearchParams(next);
+  }
+
+  function handleSelectKpiCard(cardKey) {
+    if (cardKey === 'total') {
+      setView('bookings');
+      setSearchParams({ tab: 'all' });
+    } else if (cardKey === 'scheduled') {
+      const activeLen = bookings.groups?.active?.length || 0;
+      const upcomingLen = bookings.groups?.upcoming?.length || 0;
+      const nextTab = activeLen > 0 && upcomingLen > 0 ? 'scheduled' : activeLen > 0 ? 'active' : 'upcoming';
+      setView('bookings');
+      setSearchParams({ tab: nextTab });
+    } else if (cardKey === 'payments') {
+      setView('payments');
+      setSearchParams({ view: 'payments' });
+    } else if (cardKey === 'addresses') {
+      setView('addresses');
+      setSearchParams({ view: 'addresses' });
+    }
+    requestAnimationFrame(() => {
+      if (window.innerWidth < 1024) {
+        viewSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    });
   }
 
   async function handleLogout() {
@@ -1676,9 +1851,15 @@ export default function Dashboard() {
 
           {/* Main Content */}
           <main className="flex-1 min-w-0 w-full flex flex-col gap-6">
-            <DashboardStats addressCount={(user.addresses || []).length} groups={bookings.groups} />
+            <DashboardStats
+              addressCount={(user.addresses || []).length}
+              groups={bookings.groups}
+              activeView={view}
+              activeTab={urlTab}
+              onSelectCard={handleSelectKpiCard}
+            />
 
-            <div key={view} className="animate-fade-in-up">
+            <div ref={viewSectionRef} key={view} className="animate-fade-in-up scroll-mt-24">
               {view === 'bookings' && (
                 <BookingsView
                   addresses={user.addresses || []}
@@ -1691,7 +1872,7 @@ export default function Dashboard() {
               )}
               {view === 'notifications' && <NotificationsView onUnreadChange={setUnread} />}
               {view === 'addresses' && <AddressesView user={user} setUser={setUser} />}
-              {view === 'payments' && <PaymentsView data={bookings} />}
+              {view === 'payments' && <PaymentsView data={bookings} onViewReceipt={setReceiptBooking} />}
               {view === 'reviews' && <ReviewsView data={bookings} />}
               {view === 'settings' && <AccountSettings user={user} onSave={setUser} onLogout={handleLogout} />}
               {view === 'support' && (
