@@ -85,6 +85,9 @@ export function ConfirmationScreen({ bookingInfo, onBookAnother }) {
               ['Base Fare', formatFareAmount(Math.round(bookingInfo.fare || 0))],
               ['Driver Allowance', formatFareAmount(Math.round(bookingInfo.driverAllowance || 0))],
               ['GST', formatFareAmount(Math.round(bookingInfo.gst || 0))],
+              ...(bookingInfo.addonAmount > 0
+                ? [['Additional Requests', formatFareAmount(Math.round(bookingInfo.addonAmount))]]
+                : []),
               ['Discount', `${formatFareAmount(Math.round(bookingInfo.discountAmount || 0))} (${Math.round(bookingInfo.discountPercent || 0)}% OFF)`],
               ['Customer', `${bookingInfo.customerName} · ${bookingInfo.customerPhone}`],
               ['Booking ID', bookingInfo.bookingId || '—', true],

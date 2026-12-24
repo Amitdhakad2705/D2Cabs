@@ -13,6 +13,10 @@
     @apply w-full rounded-sm border border-light-outline dark:border-dark-outline bg-light-background dark:bg-dark-background text-light-on-surface dark:text-dark-on-surface text-body-sm focus:border-taxi-amber focus:ring-taxi-amber;
   }
 
+  select {
+    @apply appearance-none pr-8;
+  }
+
   input[type='checkbox'] {
     @apply rounded-xs border-light-outline dark:border-dark-outline text-taxi-amber focus:ring-taxi-amber bg-light-background dark:bg-dark-background;
   }
