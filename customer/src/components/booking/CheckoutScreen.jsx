@@ -90,7 +90,7 @@ export default function CheckoutScreen({ bookingInfo, onBack, onConfirmed }) {
     setProcessingState('processing');
     setStatus({
       message: gatewayResponse.demoMode
-        ? 'Processing local demo payment…'
+        ? 'Processing demo payment…'
         : 'Payment received. Verifying it securely…',
       type: 'success',
     });
@@ -275,7 +275,7 @@ export default function CheckoutScreen({ bookingInfo, onBack, onConfirmed }) {
           <div className="flex items-start justify-between gap-4 border-b border-light-border dark:border-dark-border pb-4">
             <div className="space-y-1">
               <div className="text-label-sm uppercase tracking-wider text-info dark:text-taxi-amber font-bold">
-                {demoPayment ? 'LOCAL DEMO TEST CHECKOUT (NO REAL MONEY)' : 'RAZORPAY SECURE CHECKOUT'}
+                {demoPayment ? 'DEMO TEST CHECKOUT (NO REAL MONEY)' : 'RAZORPAY SECURE CHECKOUT'}
               </div>
               <h2 className="font-headline text-headline-md">Complete Your Payment</h2>
               <p className="text-body-sm text-light-muted dark:text-dark-muted">
@@ -405,7 +405,7 @@ export default function CheckoutScreen({ bookingInfo, onBack, onConfirmed }) {
             <Icon name="lock" className="text-[18px] text-success shrink-0" />
             <span>
               {demoPayment
-                ? 'Local Demo Checkout is enabled because Razorpay keys are unset. No real money is charged.'
+                ? 'Demo Checkout is active because Razorpay keys are unset. No real money is charged.'
                 : 'Payment details are entered securely in Razorpay Checkout. Card or UPI details are never stored here.'}
             </span>
           </div>

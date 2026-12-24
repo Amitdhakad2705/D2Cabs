@@ -21,7 +21,8 @@ const demoFlag = cleanEnv(process.env.ALLOW_DEMO_PAYMENT).toLowerCase();
 
 export const env = {
   isProd,
-  allowDemoPayment: demoFlag === 'true' || (!isProd && demoFlag !== 'false'),
+  // Enable demo payment whenever Razorpay keys are unset unless explicitly disabled.
+  allowDemoPayment: demoFlag !== 'false',
   port: Number(process.env.PORT) || 5000,
   mongoUri: process.env.MONGODB_URI,
   jwtSecret: process.env.JWT_SECRET,
