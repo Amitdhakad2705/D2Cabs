@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { ErrorText, Icon, Loading, fmtDateTime, useFetch } from '../components/ui';
@@ -16,10 +17,24 @@ export default function Notifications() {
   const filter = ['all', 'unread', 'audit'].includes(rawFilter) ? rawFilter : 'all';
   const setFilter = (k) => setParams(k === 'all' ? {} : { filter: k });
   const audit = useFetch(() => api.get('/admin/audit-logs?limit=40'), []);
+  const autoReadDone = useRef(false);
 
   function notifyLayout() {
     window.dispatchEvent(new Event('admin-notifications-changed'));
   }
+
+  useEffect(() => {
+    if (!autoReadDone.current && data?.unread > 0) {
+      autoReadDone.current = true;
+      api
+        .post('/admin/notifications/read-all')
+        .then(() => {
+          notifyLayout();
+          reload();
+        })
+        .catch(() => {});
+    }
+  }, [data?.unread, reload]);
 
   async function readAll() {
     await api.post('/admin/notifications/read-all').catch(() => {});

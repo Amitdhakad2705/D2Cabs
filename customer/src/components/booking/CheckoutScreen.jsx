@@ -50,6 +50,10 @@ export default function CheckoutScreen({ bookingInfo, onBack, onConfirmed }) {
 
   useEffect(() => {
     let active = true;
+    ['/images/img_054.webp', '/images/img_001.webp'].forEach((src) => {
+      const img = new Image();
+      img.src = src;
+    });
     api
       .get('/config')
       .then((cfg) => {
@@ -558,7 +562,13 @@ export default function CheckoutScreen({ bookingInfo, onBack, onConfirmed }) {
                 <div className="payment-speed-shadow" />
                 <div className="payment-moving-road" />
                 <div className="payment-racing-car">
-                  <img alt="" className="payment-racing-car-image" src="/images/img_054.webp" />
+                  <img
+                    alt=""
+                    className="payment-racing-car-image"
+                    decoding="sync"
+                    loading="eager"
+                    src="/images/img_054.webp"
+                  />
                   <span className="payment-photo-wheel rear" />
                   <span className="payment-photo-wheel front" />
                 </div>

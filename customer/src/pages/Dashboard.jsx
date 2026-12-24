@@ -1126,7 +1126,10 @@ function NotificationsView({ onUnreadChange }) {
       .get('/notifications')
       .then((r) => {
         setItems(r.notifications);
-        if (onUnreadChange) onUnreadChange(r.unread || 0);
+        if (r.unread > 0) {
+          api.post('/notifications/read-all').catch(() => {});
+        }
+        if (onUnreadChange) onUnreadChange(0);
       })
       .catch((e) => setErr(e.message));
   }, [onUnreadChange]);
