@@ -20,6 +20,7 @@ import fareRoutes from './routes/fare.routes.js';
 import locationRoutes from './routes/location.routes.js';
 import notificationRoutes from './routes/notification.routes.js';
 import paymentRoutes from './routes/payment.routes.js';
+import publicLeadRoutes from './routes/publicLead.routes.js';
 import { razorpayWebhook } from './controllers/payment.controller.js';
 import { ApiError } from './utils/ApiError.js';
 import { isAllowedOrigin } from './utils/corsOrigin.js';
@@ -66,6 +67,7 @@ app.use('/api/bookings', bookingRoutes); // customer: create / list / cancel / r
 app.use('/api/payments', paymentRoutes); // customer: create-order, verify-payment
 app.use('/api/notifications', notificationRoutes); // customer notifications
 app.use('/api/config', configRoutes); // public config
+app.use('/api', publicLeadRoutes); // public: contact inquiries & newsletter subscriptions
 
 app.use(notFound);
 app.use(errorHandler);

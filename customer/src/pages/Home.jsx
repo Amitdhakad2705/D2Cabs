@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
 import {
+  ADDONS,
   ADDON_PRICES,
   CAB_CATALOG,
   POPULAR_ROUTES,
@@ -125,6 +126,8 @@ export default function Home() {
   const [quoteData, setQuoteData] = useState(initialDraft?.quoteData || null);
   const [selectedCabKey, setSelectedCabKey] = useState(initialDraft?.selectedCabKey || 'wagonr');
   const [addons, setAddons] = useState(Array.isArray(initialDraft?.addons) ? initialDraft.addons : []);
+  const [availableAddons, setAvailableAddons] = useState(ADDONS);
+  const [appliedCoupon, setAppliedCoupon] = useState(null);
   const [advancePercent, setAdvancePercent] = useState(25);
   const [payPercent, setPayPercent] = useState(initialDraft?.payPercent || 25);
   const [customer, setCustomer] = useState(
@@ -174,6 +177,7 @@ export default function Home() {
     (nextScreen) => {
       setScreen(nextScreen);
       if (nextScreen === 'home') {
+        setAppliedCoupon(null);
         try {
           sessionStorage.removeItem(DRAFT_KEY);
         } catch {
@@ -295,6 +299,19 @@ export default function Home() {
         if (Number.isFinite(adv) && adv >= 10 && adv <= 100) {
           setAdvancePercent(adv);
           setPayPercent((prev) => (prev === 25 ? adv : prev));
+        }
+        if (Array.isArray(cfg?.addons)) {
+          const fallbackDesc = Object.fromEntries(ADDONS.map((a) => [a.key, a.desc]));
+          setAvailableAddons(
+            cfg.addons
+              .filter((a) => a.active !== false)
+              .map((a) => ({
+                key: a.key,
+                title: a.label || a.title || a.key,
+                desc: a.desc || fallbackDesc[a.key] || 'Optional ride add-on',
+                price: Number(a.price) || 0,
+              }))
+          );
         }
       })
       .catch(() => {});
@@ -576,9 +593,17 @@ export default function Home() {
     goToScreen('payment');
   }
 
+  const addonPriceMap = useMemo(() => {
+    const map = { ...ADDON_PRICES };
+    availableAddons.forEach((a) => {
+      map[a.key] = a.price;
+    });
+    return map;
+  }, [availableAddons]);
+
   const addonAmount = useMemo(
-    () => addons.reduce((sum, key) => sum + (ADDON_PRICES[key] || 0), 0),
-    [addons]
+    () => addons.reduce((sum, key) => sum + (addonPriceMap[key] || 0), 0),
+    [addons, addonPriceMap]
   );
 
   const paymentBreakdown = useMemo(() => {
@@ -588,8 +613,21 @@ export default function Home() {
     const gst = q ? q.gst : selectedCab.defaultPrice * 0.0476;
     const finalAmount = q ? q.finalAmount : selectedCab.defaultPrice;
     const originalAmount = q ? q.originalAmount : selectedCab.defaultOrig;
-    return { fare, driverAllowance, gst, finalAmount, originalAmount, addonAmount };
-  }, [selectedCabQuote, selectedCab, addonAmount]);
+    const couponDiscount = Math.min(
+      Math.max(0, Number(appliedCoupon?.discountAmount || 0)),
+      Math.max(0, Math.round(finalAmount) + addonAmount - 1)
+    );
+    return {
+      fare,
+      driverAllowance,
+      gst,
+      finalAmount,
+      originalAmount,
+      addonAmount,
+      couponCode: appliedCoupon?.code || '',
+      couponDiscount,
+    };
+  }, [selectedCabQuote, selectedCab, addonAmount, appliedCoupon]);
 
   async function handleSubmitBooking() {
     if (!user) {
@@ -637,6 +675,7 @@ export default function Home() {
         returnDate: isRoundTrip ? bookingInfo.returnDateISO : undefined,
         returnTime: isRoundTrip ? bookingInfo.returnTimeStr : undefined,
         addons,
+        couponCode: appliedCoupon?.code || undefined,
         payPercent,
         customerNote: customerNote.trim(),
         customerDetails: { name, phone, email, gender: customer.gender || '' },
@@ -1033,6 +1072,8 @@ export default function Home() {
       {screen === 'payment' && (
         <PaymentDetailsScreen
           addons={addons}
+          appliedCoupon={appliedCoupon}
+          availableAddons={availableAddons}
           bookingInfo={bookingInfo}
           custError={custError}
           customer={customer}
@@ -1047,12 +1088,14 @@ export default function Home() {
           submitting={submittingBooking}
           timeLine={timeLine}
           onBack={() => goToScreen('confirm')}
+          onChangeCoupon={setAppliedCoupon}
           onChangePayPercent={setPayPercent}
           onEditBooking={() => goToScreen('home')}
           onSubmitBooking={handleSubmitBooking}
-          onToggleAddon={(key) =>
-            setAddons((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]))
-          }
+          onToggleAddon={(key) => {
+            setAddons((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
+            setAppliedCoupon(null);
+          }}
         />
       )}
 

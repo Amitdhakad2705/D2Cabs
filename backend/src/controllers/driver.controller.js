@@ -1,7 +1,10 @@
 import mongoose from 'mongoose';
+import AuditLog from '../models/AuditLog.js';
 import Booking from '../models/Booking.js';
 import Cab from '../models/Cab.js';
 import Driver from '../models/Driver.js';
+import Payment from '../models/Payment.js';
+import { BOOKING_STATUS, PAYMENT_STATUS } from '../constants.js';
 import { ApiError } from '../utils/ApiError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { escapeRegex, isPlainObject, parsePage } from '../utils/pick.js';
@@ -28,6 +31,24 @@ async function parseDriverBody(body, { create }) {
   if (has('licenseNumber')) {
     if (!isString(body.licenseNumber) || body.licenseNumber.length > 30) throw new ApiError(400, 'Invalid licenseNumber.');
     out.licenseNumber = body.licenseNumber.trim().toUpperCase();
+  }
+  for (const dateField of ['licenseExpiry', 'rcExpiry', 'insuranceExpiry', 'permitExpiry']) {
+    if (has(dateField)) {
+      if (!body[dateField]) {
+        out[dateField] = null;
+      } else {
+        const d = new Date(body[dateField]);
+        if (Number.isNaN(d.getTime())) throw new ApiError(400, `${dateField} must be a valid date.`);
+        out[dateField] = d;
+      }
+    }
+  }
+  if (has('commissionPercent')) {
+    const pct = Number(body.commissionPercent);
+    if (!Number.isFinite(pct) || pct < 0 || pct > 100) {
+      throw new ApiError(400, 'commissionPercent must be between 0 and 100.');
+    }
+    out.commissionPercent = Math.round(pct);
   }
   if (has('vehicleName')) {
     if (!isString(body.vehicleName) || body.vehicleName.length > 60) throw new ApiError(400, 'Invalid vehicleName.');
@@ -139,4 +160,80 @@ export const driverTrips = asyncHandler(async (req, res) => {
     Booking.countDocuments(filter),
   ]);
   res.json({ success: true, trips, total, page, pages: Math.ceil(total / limit) || 1 });
+});
+
+export const driverLedger = asyncHandler(async (req, res) => {
+  const driver = await Driver.findById(req.params.id).populate('cabId', 'key name').lean();
+  if (!driver) throw new ApiError(404, 'Driver not found.');
+
+  const completedTrips = await Booking.find({
+    driverId: driver._id,
+    bookingStatus: BOOKING_STATUS.COMPLETED,
+  })
+    .sort({ journeyDate: -1 })
+    .select('bookingId journeyDate pickup.address drop.address fare.finalAmount paidAmount')
+    .lean();
+
+  const bookingIds = completedTrips.map((t) => t._id);
+  const cashRows = bookingIds.length
+    ? await Payment.aggregate([
+        { $match: { bookingId: { $in: bookingIds }, status: PAYMENT_STATUS.PAID, method: 'cash' } },
+        { $group: { _id: null, total: { $sum: '$amount' } } },
+      ])
+    : [];
+
+  const sharePct = driver.commissionPercent ?? 80;
+  const grossRevenue = completedTrips.reduce((s, t) => s + (t.fare?.finalAmount || 0), 0);
+  const driverEarnings = Math.round((grossRevenue * sharePct) / 100);
+  const cashCollected = cashRows[0]?.total || 0;
+  const payouts = [...(driver.payouts || [])].sort((a, b) => new Date(b.paidAt) - new Date(a.paidAt));
+  const totalPaidOut = payouts.reduce((s, p) => s + (p.amount || 0), 0);
+  // Positive = company owes driver; negative = driver owes company from cash collected
+  const netBalance = driverEarnings - cashCollected - totalPaidOut;
+
+  res.json({
+    success: true,
+    driver,
+    ledger: {
+      completedCount: completedTrips.length,
+      sharePercent: sharePct,
+      grossRevenue,
+      driverEarnings,
+      cashCollected,
+      totalPaidOut,
+      netBalance,
+      payouts,
+      recentTrips: completedTrips.slice(0, 10),
+    },
+  });
+});
+
+export const recordDriverPayout = asyncHandler(async (req, res) => {
+  const driver = await Driver.findById(req.params.id);
+  if (!driver) throw new ApiError(404, 'Driver not found.');
+  const amount = Math.round(Number(req.body?.amount));
+  if (!Number.isInteger(amount) || amount < 1 || amount > 1000000) {
+    throw new ApiError(400, 'Amount must be a whole number of at least 1.');
+  }
+  const method = isString(req.body?.method) && req.body.method.trim() ? req.body.method.trim().slice(0, 30) : 'bank';
+  const note = isString(req.body?.note) ? req.body.note.trim().slice(0, 200) : '';
+
+  driver.payouts.push({
+    amount,
+    method,
+    note,
+    paidAt: new Date(),
+    recordedBy: req.user._id,
+  });
+  await driver.save();
+
+  await AuditLog.record({
+    user: req.user,
+    action: 'DRIVER_PAYOUT_RECORDED',
+    targetType: 'Driver',
+    targetId: driver.name,
+    summary: `Recorded Rs ${amount} (${method}) settlement for driver ${driver.name}`,
+  });
+
+  res.status(201).json({ success: true, payouts: driver.payouts });
 });

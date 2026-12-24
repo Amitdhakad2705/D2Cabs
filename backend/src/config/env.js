@@ -3,6 +3,7 @@ import dotenv from 'dotenv';
 dotenv.config();
 
 const isProd = process.env.NODE_ENV === 'production';
+const cleanEnv = (v) => String(v || '').trim().replace(/^['"]|['"]$/g, '');
 
 for (const key of ['MONGODB_URI', 'JWT_SECRET']) {
   if (!process.env[key]) {
@@ -16,19 +17,20 @@ if (isProd && process.env.JWT_SECRET.length < 32) {
   process.exit(1);
 }
 
+const demoFlag = cleanEnv(process.env.ALLOW_DEMO_PAYMENT).toLowerCase();
+
 export const env = {
   isProd,
-  allowDemoPayment:
-    process.env.ALLOW_DEMO_PAYMENT === 'true' || (!isProd && process.env.ALLOW_DEMO_PAYMENT !== 'false'),
+  allowDemoPayment: demoFlag === 'true' || (!isProd && demoFlag !== 'false'),
   port: Number(process.env.PORT) || 5000,
   mongoUri: process.env.MONGODB_URI,
   jwtSecret: process.env.JWT_SECRET,
   jwtExpiresInDays: Number(process.env.JWT_EXPIRES_IN_DAYS) || 7,
   // Road-distance service. The public demo server is NOT for production use.
   razorpay: {
-    keyId: process.env.RAZORPAY_KEY_ID || '',
-    keySecret: process.env.RAZORPAY_KEY_SECRET || '',
-    webhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || '',
+    keyId: cleanEnv(process.env.RAZORPAY_KEY_ID),
+    keySecret: cleanEnv(process.env.RAZORPAY_KEY_SECRET),
+    webhookSecret: cleanEnv(process.env.RAZORPAY_WEBHOOK_SECRET),
   },
   smtp: {
     host: process.env.SMTP_HOST || '',

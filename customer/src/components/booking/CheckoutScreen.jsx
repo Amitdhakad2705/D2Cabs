@@ -45,6 +45,7 @@ export default function CheckoutScreen({ bookingInfo, onBack, onConfirmed }) {
   const [pendingRazorpayResponse, setPendingRazorpayResponse] = useState(null);
   const [processingState, setProcessingState] = useState('idle'); // 'idle' | 'processing' | 'success'
   const [demoPayment, setDemoPayment] = useState(false);
+  const [paymentMode, setPaymentMode] = useState('razorpay'); // 'razorpay' | 'demo' | 'unconfigured'
   const [demoGateway, setDemoGateway] = useState(null); // { orderId, amountRupees, method }
 
   useEffect(() => {
@@ -53,10 +54,12 @@ export default function CheckoutScreen({ bookingInfo, onBack, onConfirmed }) {
       .get('/config')
       .then((cfg) => {
         if (!active) return;
+        const mode = cfg?.paymentMode || (cfg?.demoPayment ? 'demo' : 'razorpay');
+        setPaymentMode(mode);
         if (cfg?.demoPayment) {
           setDemoPayment(true);
           setSelectedMethod((prev) => prev || 'upi');
-        } else {
+        } else if (mode === 'razorpay') {
           loadRazorpayScript().catch(() => {});
         }
       })
@@ -407,9 +410,15 @@ export default function CheckoutScreen({ bookingInfo, onBack, onConfirmed }) {
             </span>
           </div>
 
+          {paymentMode === 'unconfigured' && (
+            <div className="p-3.5 rounded bg-warning-soft text-on-warning-soft text-body-sm font-medium">
+              Online payment gateway is not configured on this server yet. Please contact dispatch at +91 88896 33535 or pay directly at pickup.
+            </div>
+          )}
+
           <button
             id="openGatewayBtn"
-            disabled={busy || (!selectedMethod && !pendingRazorpayResponse)}
+            disabled={busy || paymentMode === 'unconfigured' || (!selectedMethod && !pendingRazorpayResponse)}
             type="button"
             onClick={handlePayClick}
             className="w-full h-12 rounded bg-taxi-amber hover:bg-taxi-amber-hover text-on-taxi-amber font-bold text-body-lg transition-colors disabled:opacity-50"

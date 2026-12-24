@@ -7,6 +7,7 @@ import Contact from './pages/Contact';
 import Services from './pages/Services';
 import About from './pages/About';
 import Privacy from './pages/Privacy';
+import Terms from './pages/Terms';
 import Dashboard from './pages/Dashboard';
 import Pay from './pages/Pay';
 
@@ -42,6 +43,8 @@ export default function App() {
             <Route path="/about.html" element={<About />} />
             <Route path="/privacy" element={<Privacy />} />
             <Route path="/privacy.html" element={<Privacy />} />
+            <Route path="/terms" element={<Terms />} />
+            <Route path="/terms.html" element={<Terms />} />
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/dashboard.html" element={<Dashboard />} />
             <Route path="/pay/:bookingId" element={<Pay />} />

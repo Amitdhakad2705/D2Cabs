@@ -1,3 +1,4 @@
+import AuditLog from '../models/AuditLog.js';
 import Booking from '../models/Booking.js';
 import Feedback from '../models/Feedback.js';
 import Payment from '../models/Payment.js';
@@ -276,7 +277,17 @@ export const setFeedbackVisible = asyncHandler(async (req, res) => {
 /* -------------------------------- Settings -------------------------------- */
 
 export const getSettings = asyncHandler(async (_req, res) => {
-  res.json({ success: true, settings: await Setting.getMain() });
+  const rpReady = razorpayConfigured();
+  const paymentMode = rpReady ? 'razorpay' : env.allowDemoPayment ? 'demo' : 'unconfigured';
+  res.json({
+    success: true,
+    settings: await Setting.getMain(),
+    paymentStatus: {
+      mode: paymentMode,
+      keyMode: rpReady ? (env.razorpay.keyId.startsWith('rzp_live_') ? 'live' : 'test') : null,
+      demoAllowed: env.allowDemoPayment,
+    },
+  });
 });
 
 export const updateSettings = asyncHandler(async (req, res) => {
@@ -285,12 +296,48 @@ export const updateSettings = asyncHandler(async (req, res) => {
   const settings = await Setting.getMain();
   if (b.companyProfile !== undefined) {
     if (!isPlainObject(b.companyProfile)) throw new ApiError(400, 'companyProfile must be an object.');
-    for (const k of ['name', 'phone', 'email', 'address']) {
+    if (!settings.companyProfile) settings.companyProfile = {};
+    for (const k of ['name', 'phone', 'email', 'address', 'gstin', 'invoicePrefix', 'invoiceFooter']) {
       const v = b.companyProfile[k];
       if (v === undefined) continue;
       if (!isString(v) || v.length > 200) throw new ApiError(400, `companyProfile.${k} must be text up to 200 characters.`);
-      settings.companyProfile[k] = v.trim();
+      settings.companyProfile[k] = k === 'gstin' ? v.trim().toUpperCase() : v.trim();
     }
+    if (b.companyProfile.social !== undefined) {
+      if (!isPlainObject(b.companyProfile.social)) throw new ApiError(400, 'companyProfile.social must be an object.');
+      if (!settings.companyProfile.social) settings.companyProfile.social = {};
+      for (const sk of ['facebook', 'instagram', 'x', 'linkedin']) {
+        const sv = b.companyProfile.social[sk];
+        if (sv === undefined) continue;
+        if (!isString(sv) || sv.length > 200 || (sv.trim() && !/^https?:\/\//i.test(sv.trim()))) {
+          throw new ApiError(400, `social.${sk} must be empty or a valid http(s) URL.`);
+        }
+        settings.companyProfile.social[sk] = sv.trim();
+      }
+    }
+  }
+  if (b.addons !== undefined) {
+    if (!Array.isArray(b.addons) || b.addons.length === 0 || b.addons.length > 12) {
+      throw new ApiError(400, 'addons must be a list of 1 to 12 items.');
+    }
+    const parsedAddons = [];
+    const seenKeys = new Set();
+    for (const item of b.addons) {
+      if (!isPlainObject(item)) throw new ApiError(400, 'Each add-on must be an object.');
+      const key = isString(item.key) ? item.key.trim().toLowerCase() : '';
+      const label = isString(item.label) ? item.label.trim() : '';
+      const price = Number(item.price);
+      if (!/^[a-z0-9_-]{2,24}$/.test(key) || seenKeys.has(key)) {
+        throw new ApiError(400, 'Each add-on needs a unique key (2-24 lowercase letters/numbers).');
+      }
+      if (!label || label.length > 60) throw new ApiError(400, 'Each add-on label must be 1-60 characters.');
+      if (!Number.isInteger(price) || price < 0 || price > 100000) {
+        throw new ApiError(400, 'Each add-on price must be a whole number (0-100000).');
+      }
+      seenKeys.add(key);
+      parsedAddons.push({ key, label, price, active: item.active !== false });
+    }
+    settings.addons = parsedAddons;
   }
   if (b.minAdvanceHours !== undefined) {
     if (!Number.isInteger(b.minAdvanceHours) || b.minAdvanceHours < 0 || b.minAdvanceHours > 168) {
@@ -340,7 +387,23 @@ export const updateSettings = asyncHandler(async (req, res) => {
   }
   await settings.save();
   Setting.clearCache();
+  await AuditLog.record({
+    user: req.user,
+    action: 'SETTINGS_UPDATED',
+    targetType: 'Setting',
+    targetId: 'main',
+    summary: 'Updated company profile, pricing rules, or add-ons',
+  });
   res.json({ success: true, settings });
+});
+
+export const listAuditLogs = asyncHandler(async (req, res) => {
+  const { page, limit, skip } = parsePage(req.query, 30);
+  const [logs, total] = await Promise.all([
+    AuditLog.find().sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
+    AuditLog.countDocuments(),
+  ]);
+  res.json({ success: true, logs, total, page, pages: Math.ceil(total / limit) || 1 });
 });
 
 // Public: what the website needs to show (company details, add-ons, pay options).
@@ -356,6 +419,7 @@ export const publicConfig = asyncHandler(async (_req, res) => {
     pricingRules: s.pricingRules,
     payOptions,
     demoPayment: env.allowDemoPayment && !razorpayConfigured(),
-    addons: Object.entries(ADDONS).map(([key, a]) => ({ key, ...a })),
+    paymentMode: razorpayConfigured() ? 'razorpay' : env.allowDemoPayment ? 'demo' : 'unconfigured',
+    addons: Setting.getAddonsList(s).filter((a) => a.active),
   });
 });

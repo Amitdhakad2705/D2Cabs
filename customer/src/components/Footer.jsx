@@ -1,20 +1,29 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { api } from '../services/api';
 import Icon from './Icon';
 
 export function NewsletterSection() {
   const [email, setEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     const val = email.trim();
-    if (!val) return;
-    setSubscribed(true);
-    setEmail('');
-    window.location.href = `mailto:d2cabs@gmail.com?subject=${encodeURIComponent(
-      'Newsletter Subscription'
-    )}&body=${encodeURIComponent(`Please subscribe this email to the D2Cabs newsletter: ${val}`)}`;
+    if (!val || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await api.post('/newsletter', { email: val, source: 'footer' });
+      setSubscribed(true);
+      setEmail('');
+    } catch (err) {
+      setError(err.message || 'Could not subscribe right now.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -52,10 +61,12 @@ export function NewsletterSection() {
               />
               <button
                 type="submit"
-                className="h-11 px-6 rounded bg-taxi-amber hover:bg-taxi-amber-hover text-on-taxi-amber font-semibold text-label-lg transition-colors whitespace-nowrap"
+                disabled={busy}
+                className="h-11 px-6 rounded bg-taxi-amber hover:bg-taxi-amber-hover text-on-taxi-amber font-semibold text-label-lg transition-colors whitespace-nowrap disabled:opacity-60"
               >
-                Subscribe
+                {busy ? 'Subscribing…' : 'Subscribe'}
               </button>
+              {error && <span className="text-body-sm text-error self-center">{error}</span>}
             </form>
           )}
         </div>
@@ -71,9 +82,22 @@ const FOOTER_LINKS = [
   { to: '/faq', label: 'FAQ' },
   { to: '/contact', label: 'Contact' },
   { to: '/privacy', label: 'Privacy Policy' },
+  { to: '/terms', label: 'Terms & Policy' },
 ];
 
 export default function Footer() {
+  const [social, setSocial] = useState({});
+
+  useEffect(() => {
+    api
+      .get('/config')
+      .then((cfg) => {
+        if (cfg?.company?.social) setSocial(cfg.company.social);
+      })
+      .catch(() => {});
+  }, []);
+
+  const hasCustomSocial = Boolean(social.facebook || social.instagram || social.x || social.linkedin);
   return (
     <footer className="bg-navy-brand text-on-navy-brand border-t border-navy-hover no-print">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 grid grid-cols-1 md:grid-cols-3 gap-10">
@@ -92,49 +116,71 @@ export default function Footer() {
           </p>
 
           <div className="pt-1 space-y-2">
-            <div className="text-label-sm uppercase tracking-wider text-navy-muted">Follow Us</div>
-            <div aria-label="Social media links" className="flex items-center gap-2.5">
+            <div className="text-label-sm uppercase tracking-wider text-navy-muted">Connect With Us</div>
+            <div aria-label="Social and support links" className="flex items-center gap-2.5">
+              {social.facebook && (
+                <a
+                  aria-label="Facebook"
+                  href={social.facebook}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-9 h-9 rounded-md bg-navy-hover border border-dark-border-strong flex items-center justify-center text-navy-muted hover:text-taxi-amber hover:border-taxi-amber transition-colors"
+                >
+                  <svg aria-hidden="true" viewBox="0 0 24 24" className="w-4 h-4 fill-current">
+                    <path d="M13.5 21v-7.7h2.6l.4-3h-3V8.4c0-.9.3-1.6 1.7-1.6h1.8V4.1c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2H7.5v3h2.8V21h3.2Z" />
+                  </svg>
+                </a>
+              )}
+              {social.instagram && (
+                <a
+                  aria-label="Instagram"
+                  href={social.instagram}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-9 h-9 rounded-md bg-navy-hover border border-dark-border-strong flex items-center justify-center text-navy-muted hover:text-taxi-amber hover:border-taxi-amber transition-colors"
+                >
+                  <svg aria-hidden="true" viewBox="0 0 24 24" className="w-4 h-4 fill-none stroke-current" strokeWidth="1.9">
+                    <rect height="18" rx="5" width="18" x="3" y="3" />
+                    <circle cx="12" cy="12" r="4" />
+                    <circle cx="17.3" cy="6.7" r="1.1" className="fill-current" />
+                  </svg>
+                </a>
+              )}
+              {social.x && (
+                <a
+                  aria-label="X"
+                  href={social.x}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-9 h-9 rounded-md bg-navy-hover border border-dark-border-strong flex items-center justify-center text-navy-muted hover:text-taxi-amber hover:border-taxi-amber transition-colors"
+                >
+                  <svg aria-hidden="true" viewBox="0 0 24 24" className="w-4 h-4 fill-current">
+                    <path d="M18.9 2h3.6l-7.9 9 9.3 11h-7.3l-5.7-6.7L5 22H1.4l8.4-9.6L.9 2h7.5l5.2 6.1L18.9 2Zm-1.3 18h2L7.4 4H5.2l12.4 16Z" />
+                  </svg>
+                </a>
+              )}
+              {social.linkedin && (
+                <a
+                  aria-label="LinkedIn"
+                  href={social.linkedin}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-9 h-9 rounded-md bg-navy-hover border border-dark-border-strong flex items-center justify-center text-navy-muted hover:text-taxi-amber hover:border-taxi-amber transition-colors"
+                >
+                  <svg aria-hidden="true" viewBox="0 0 24 24" className="w-4 h-4 fill-current">
+                    <path d="M5.2 7.8H2V21h3.2V7.8ZM3.6 2A1.9 1.9 0 1 0 3.6 5.8 1.9 1.9 0 0 0 3.6 2ZM22 13.4c0-4-2.1-5.9-5-5.9-2.3 0-3.4 1.3-4 2.2V7.8H9.8V21H13v-6.5c0-1.7.3-3.4 2.5-3.4s2.5 2 2.5 3.5V21H22v-7.6Z" />
+                  </svg>
+                </a>
+              )}
               <a
-                aria-label="Facebook"
-                href="#facebook"
-                onClick={(e) => e.preventDefault()}
-                className="w-9 h-9 rounded-md bg-navy-hover border border-dark-border-strong flex items-center justify-center text-navy-muted hover:text-taxi-amber hover:border-taxi-amber transition-colors"
+                aria-label="WhatsApp Support"
+                href="https://wa.me/918889633535?text=Hi%20D2Cabs%2C%20I%20need%20help%20with%20a%20cab%20booking."
+                target="_blank"
+                rel="noopener noreferrer"
+                className="h-9 px-3 rounded-md bg-navy-hover border border-dark-border-strong inline-flex items-center gap-1.5 text-label-sm text-navy-muted hover:text-taxi-amber hover:border-taxi-amber transition-colors"
               >
-                <svg aria-hidden="true" viewBox="0 0 24 24" className="w-4 h-4 fill-current">
-                  <path d="M13.5 21v-7.7h2.6l.4-3h-3V8.4c0-.9.3-1.6 1.7-1.6h1.8V4.1c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2H7.5v3h2.8V21h3.2Z" />
-                </svg>
-              </a>
-              <a
-                aria-label="Instagram"
-                href="#instagram"
-                onClick={(e) => e.preventDefault()}
-                className="w-9 h-9 rounded-md bg-navy-hover border border-dark-border-strong flex items-center justify-center text-navy-muted hover:text-taxi-amber hover:border-taxi-amber transition-colors"
-              >
-                <svg aria-hidden="true" viewBox="0 0 24 24" className="w-4 h-4 fill-none stroke-current" strokeWidth="1.9">
-                  <rect height="18" rx="5" width="18" x="3" y="3" />
-                  <circle cx="12" cy="12" r="4" />
-                  <circle cx="17.3" cy="6.7" r="1.1" className="fill-current" />
-                </svg>
-              </a>
-              <a
-                aria-label="X"
-                href="#x"
-                onClick={(e) => e.preventDefault()}
-                className="w-9 h-9 rounded-md bg-navy-hover border border-dark-border-strong flex items-center justify-center text-navy-muted hover:text-taxi-amber hover:border-taxi-amber transition-colors"
-              >
-                <svg aria-hidden="true" viewBox="0 0 24 24" className="w-4 h-4 fill-current">
-                  <path d="M18.9 2h3.6l-7.9 9 9.3 11h-7.3l-5.7-6.7L5 22H1.4l8.4-9.6L.9 2h7.5l5.2 6.1L18.9 2Zm-1.3 18h2L7.4 4H5.2l12.4 16Z" />
-                </svg>
-              </a>
-              <a
-                aria-label="LinkedIn"
-                href="#linkedin"
-                onClick={(e) => e.preventDefault()}
-                className="w-9 h-9 rounded-md bg-navy-hover border border-dark-border-strong flex items-center justify-center text-navy-muted hover:text-taxi-amber hover:border-taxi-amber transition-colors"
-              >
-                <svg aria-hidden="true" viewBox="0 0 24 24" className="w-4 h-4 fill-current">
-                  <path d="M5.2 7.8H2V21h3.2V7.8ZM3.6 2A1.9 1.9 0 1 0 3.6 5.8 1.9 1.9 0 0 0 3.6 2ZM22 13.4c0-4-2.1-5.9-5-5.9-2.3 0-3.4 1.3-4 2.2V7.8H9.8V21H13v-6.5c0-1.7.3-3.4 2.5-3.4s2.5 2 2.5 3.5V21H22v-7.6Z" />
-                </svg>
+                <Icon name="chat" className="text-[16px]" />
+                <span>{hasCustomSocial ? 'WhatsApp' : '24×7 WhatsApp'}</span>
               </a>
             </div>
           </div>
@@ -173,13 +219,7 @@ export default function Footer() {
       <div className="border-t border-navy-hover">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 flex flex-col md:flex-row items-center justify-between gap-2 text-body-sm text-navy-muted text-center md:text-left">
           <span>&copy; 2026 D2Cabs — Drive to Comfort. All rights reserved.</span>
-          <span className="inline-flex items-center gap-1.5 text-on-navy-brand/90 font-medium">
-            <span>Made &amp; Designed </span>
-            <svg aria-label="love" viewBox="0 0 24 24" className="w-4 h-4 fill-red-500 shrink-0">
-              <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
-            </svg>
-            <span>Amit &amp; Krishna</span>
-          </span>
+          <span className="text-on-navy-brand/90 font-medium">Made &amp; Designed ❤️ Amit &amp; Krishna</span>
           <span>Indore, Madhya Pradesh, India</span>
         </div>
       </div>

@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import AuditLog from '../models/AuditLog.js';
 import Booking from '../models/Booking.js';
 import Payment from '../models/Payment.js';
 import Setting from '../models/Setting.js';
@@ -300,12 +301,38 @@ export const adminListPayments = asyncHandler(async (req, res) => {
   res.json({ success: true, payments, total, page, pages: Math.ceil(total / limit) || 1, summary });
 });
 
-// Refund an online payment (full or partial). Cash payments must be refunded outside the system.
+export const adminPendingCollections = asyncHandler(async (_req, res) => {
+  const bookings = await Booking.find({
+    bookingStatus: {
+      $in: [
+        BOOKING_STATUS.CONFIRMED,
+        BOOKING_STATUS.DRIVER_ASSIGNED,
+        BOOKING_STATUS.DRIVER_ON_THE_WAY,
+        BOOKING_STATUS.TRIP_STARTED,
+        BOOKING_STATUS.COMPLETED,
+      ],
+    },
+    $expr: { $gt: ['$fare.finalAmount', '$paidAmount'] },
+  })
+    .sort({ journeyDate: 1, createdAt: -1 })
+    .limit(100)
+    .populate('cabId', 'name')
+    .lean();
+
+  const items = bookings.map((b) => ({
+    ...b,
+    balanceDue: Math.max(0, (b.fare?.finalAmount || 0) - (b.paidAmount || 0)),
+  }));
+  const totalDue = items.reduce((sum, b) => sum + b.balanceDue, 0);
+  res.json({ success: true, collections: items, totalDue });
+});
+
+// Refund an online, demo, or cash/manual payment (full or partial).
 export const adminRefund = asyncHandler(async (req, res) => {
   const payment = await Payment.findById(req.params.id);
   if (!payment) throw new ApiError(404, 'Payment not found.');
-  if (payment.status !== PAYMENT_STATUS.PAID || !payment.razorpayPaymentId) {
-    throw new ApiError(409, 'Only a successful online payment can be refunded here.');
+  if (payment.status !== PAYMENT_STATUS.PAID) {
+    throw new ApiError(409, 'Only a paid transaction can be refunded.');
   }
   const alreadyRefunded = payment.refund?.amount || 0;
   const maxRefund = payment.amount - alreadyRefunded;
@@ -315,10 +342,12 @@ export const adminRefund = asyncHandler(async (req, res) => {
   }
   const reason = isString(req.body?.reason) ? req.body.reason.trim().slice(0, 200) : '';
 
-  const refund =
-    payment.razorpayPaymentId.startsWith('pay_demo_') && !env.isProd
-      ? { id: `rfnd_demo_${crypto.randomBytes(6).toString('hex')}` }
-      : await refundPayment(payment.razorpayPaymentId, amount * 100, { reason });
+  const isManualOrDemo =
+    !payment.razorpayPaymentId || (payment.razorpayPaymentId.startsWith('pay_demo_') && env.allowDemoPayment);
+  const refund = isManualOrDemo
+    ? { id: `rfnd_${payment.razorpayPaymentId ? 'demo' : 'manual'}_${crypto.randomBytes(5).toString('hex')}` }
+    : await refundPayment(payment.razorpayPaymentId, amount * 100, { reason });
+
   payment.refund = {
     amount: alreadyRefunded + amount,
     razorpayRefundId: refund.id,
@@ -335,9 +364,16 @@ export const adminRefund = asyncHandler(async (req, res) => {
       user,
       type: 'PAYMENT_REFUNDED',
       title: 'Refund initiated',
-      message: `A refund of ${money(amount)} for booking ${booking.bookingId} has been initiated. It usually reaches your account in 5-7 working days.`,
+      message: `A refund of ${money(amount)} for booking ${booking.bookingId} has been recorded.${reason ? ` Reason: ${reason}` : ''}`,
       booking,
     });
   }
+  await AuditLog.record({
+    user: req.user,
+    action: 'PAYMENT_REFUNDED',
+    targetType: 'Booking',
+    targetId: booking.bookingId,
+    summary: `Refunded ${money(amount)} for ${booking.bookingId}${reason ? ` (${reason})` : ''}`,
+  });
   res.json({ success: true, payment, booking });
 });

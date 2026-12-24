@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { api } from '../services/api';
 import Icon from './Icon';
 
 export default function ContactHelpSection() {
@@ -6,16 +7,41 @@ export default function ContactHelpSection() {
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [question, setQuestion] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [sentMsg, setSentMsg] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     const n = name.trim();
     const p = phone.trim();
     const em = email.trim();
     const q = question.trim();
-    if (!n || !p || !q) return;
-    const msg = `*New Customer Question*\n\nName: ${n}\nMobile: ${p}${em ? `\nEmail: ${em}` : ''}\nQuestion: ${q}`;
-    window.location.href = `https://wa.me/918889633535?text=${encodeURIComponent(msg)}`;
+    if (!n || !p || !q || busy) return;
+    setBusy(true);
+    setSentMsg('');
+    setErrorMsg('');
+    try {
+      const res = await api.post('/contact', { name: n, phone: p, email: em, message: q });
+      setSentMsg(res.message || 'Thank you! Your inquiry has been received by our Indore dispatch desk.');
+      setName('');
+      setPhone('');
+      setEmail('');
+      setQuestion('');
+    } catch (err) {
+      setErrorMsg(err.message || 'Could not submit inquiry. You can message us on WhatsApp directly.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function handleWhatsApp() {
+    const n = name.trim();
+    const p = phone.trim();
+    const em = email.trim();
+    const q = question.trim();
+    const msg = `*New Customer Question*\n\nName: ${n || '-'}\nMobile: ${p || '-'}${em ? `\nEmail: ${em}` : ''}\nQuestion: ${q || 'Need cab support'}`;
+    window.open(`https://wa.me/918889633535?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
   }
 
   const cards = [
@@ -99,9 +125,21 @@ export default function ContactHelpSection() {
             Still have a question?
           </h3>
           <p className="text-body-sm text-light-muted dark:text-dark-muted">
-            Send your query directly to our WhatsApp support desk for a quick reply.
+            Send your query straight to our Indore dispatch desk — or reach us directly on WhatsApp.
           </p>
         </div>
+
+        {sentMsg && (
+          <div className="p-3.5 rounded bg-success-soft text-on-success-soft text-body-sm font-medium flex items-center gap-2">
+            <Icon name="check_circle" className="text-[18px] shrink-0" />
+            <span>{sentMsg}</span>
+          </div>
+        )}
+        {errorMsg && (
+          <div className="p-3.5 rounded bg-error-soft text-on-error-soft text-body-sm font-medium">
+            {errorMsg}
+          </div>
+        )}
 
         <form id="askQuestionForm" onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -173,13 +211,24 @@ export default function ContactHelpSection() {
             />
           </div>
 
-          <button
-            type="submit"
-            className="w-full sm:w-auto px-6 h-11 rounded bg-taxi-amber hover:bg-taxi-amber-hover text-on-taxi-amber font-semibold text-label-lg inline-flex items-center justify-center gap-2 transition-colors"
-          >
-            <Icon name="chat" className="text-[18px]" />
-            <span>Send on WhatsApp</span>
-          </button>
+          <div className="flex flex-col sm:flex-row gap-3">
+            <button
+              type="submit"
+              disabled={busy}
+              className="w-full sm:w-auto px-6 h-11 rounded bg-taxi-amber hover:bg-taxi-amber-hover text-on-taxi-amber font-semibold text-label-lg inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
+            >
+              <Icon name="send" className="text-[18px]" />
+              <span>{busy ? 'Sending…' : 'Submit Inquiry'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleWhatsApp}
+              className="w-full sm:w-auto px-5 h-11 rounded border border-light-border-strong dark:border-dark-border-strong hover:border-taxi-amber font-semibold text-label-lg inline-flex items-center justify-center gap-2 transition-colors"
+            >
+              <Icon name="chat" className="text-[18px] text-success" />
+              <span>Send on WhatsApp</span>
+            </button>
+          </div>
         </form>
       </div>
     </section>

@@ -51,6 +51,10 @@ const bookingSchema = new mongoose.Schema(
       gst: { type: Number, default: 0 },
       originalAmount: { type: Number, default: 0 }, // "before discount" price
       discountAmount: { type: Number, default: 0 },
+      couponCode: { type: String, default: '' },
+      couponDiscount: { type: Number, default: 0 },
+      manualAdjustment: { type: Number, default: 0 },
+      adjustmentNote: { type: String, default: '' },
       finalAmount: { type: Number, required: true }, // what the customer pays (whole rupees)
     },
 

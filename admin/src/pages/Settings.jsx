@@ -12,13 +12,25 @@ const DEFAULT_RULES = {
   originalPriceMarkupPercent: 22,
 };
 
+const DEFAULT_ADDONS = [
+  { key: 'roof', label: 'Roof Carrier', price: 200, active: true },
+  { key: 'language', label: 'Driver Language', price: 150, active: true },
+  { key: 'vehicle', label: 'New Vehicle', price: 500, active: true },
+];
+
 export default function Settings() {
-  const { user } = useAuth();
+  const { user, reload: reloadAuth } = useAuth();
   const { data, error, loading } = useFetch(() => api.get('/admin/settings'));
   const [f, setF] = useState(null);
+  const [addons, setAddons] = useState(DEFAULT_ADDONS);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+
+  const [prof, setProf] = useState({ name: user?.name || '', email: user?.email || '' });
+  const [profMsg, setProfMsg] = useState('');
+  const [profErr, setProfErr] = useState('');
+  const [profBusy, setProfBusy] = useState(false);
 
   const [cur, setCur] = useState('');
   const [next, setNext] = useState('');
@@ -27,11 +39,27 @@ export default function Settings() {
   const [pwBusy, setPwBusy] = useState(false);
 
   useEffect(() => {
+    if (user) setProf({ name: user.name || '', email: user.email || '' });
+  }, [user]);
+
+  useEffect(() => {
     if (data) {
       const s = data.settings;
       const pr = s.pricingRules || {};
+      const cp = s.companyProfile || {};
+      const soc = cp.social || {};
       setF({
-        ...s.companyProfile,
+        name: cp.name || 'D2Cabs',
+        phone: cp.phone || '',
+        email: cp.email || '',
+        address: cp.address || '',
+        gstin: cp.gstin || '',
+        invoicePrefix: cp.invoicePrefix || 'D2C-INV-',
+        invoiceFooter: cp.invoiceFooter || '',
+        facebook: soc.facebook || '',
+        instagram: soc.instagram || '',
+        x: soc.x || '',
+        linkedin: soc.linkedin || '',
         minAdvanceHours: s.minAdvanceHours ?? DEFAULT_RULES.minAdvanceHours,
         advancePercent: s.advancePercent ?? DEFAULT_RULES.advancePercent,
         gstPercent: pr.gstPercent ?? DEFAULT_RULES.gstPercent,
@@ -40,6 +68,7 @@ export default function Settings() {
           pr.roundTripDriverAllowancePerDay ?? DEFAULT_RULES.roundTripDriverAllowancePerDay,
         originalPriceMarkupPercent: pr.originalPriceMarkupPercent ?? DEFAULT_RULES.originalPriceMarkupPercent,
       });
+      if (Array.isArray(s.addons) && s.addons.length) setAddons(s.addons);
     }
   }, [data]);
 
@@ -54,6 +83,15 @@ export default function Settings() {
         phone: f.phone,
         email: f.email,
         address: f.address,
+        gstin: f.gstin,
+        invoicePrefix: f.invoicePrefix,
+        invoiceFooter: f.invoiceFooter,
+        social: {
+          facebook: f.facebook,
+          instagram: f.instagram,
+          x: f.x,
+          linkedin: f.linkedin,
+        },
       };
       await api.put('/admin/settings', {
         companyProfile,
@@ -65,12 +103,34 @@ export default function Settings() {
           roundTripDriverAllowancePerDay: Number(f.roundTripDriverAllowancePerDay),
           originalPriceMarkupPercent: Number(f.originalPriceMarkupPercent),
         },
+        addons: addons.map((a) => ({
+          key: String(a.key || '').trim().toLowerCase(),
+          label: String(a.label || '').trim(),
+          price: Math.round(Number(a.price) || 0),
+          active: a.active !== false,
+        })),
       });
-      setMsg('Company, booking, and fare settings saved.');
+      setMsg('Company, invoice, add-ons, booking, and fare settings saved.');
     } catch (e2) {
       setErr(e2.message);
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function saveProfile(e) {
+    e.preventDefault();
+    setProfMsg('');
+    setProfErr('');
+    setProfBusy(true);
+    try {
+      await api.put('/admin/auth/profile', { name: prof.name.trim(), email: prof.email.trim() });
+      setProfMsg('Admin profile updated.');
+      reloadAuth?.();
+    } catch (e2) {
+      setProfErr(e2.message);
+    } finally {
+      setProfBusy(false);
     }
   }
 
@@ -108,11 +168,41 @@ export default function Settings() {
   const sampleOrig = Math.round(sampleFinal * (1 + markupPct / 100));
   const sampleOff = sampleOrig > 0 ? Math.round(((sampleOrig - sampleFinal) / sampleOrig) * 100) : 0;
   const sampleAdv = Math.round((sampleFinal * advPct) / 100);
+  const payStatus = data?.paymentStatus;
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-xl items-start max-w-6xl">
       <div className="lg:col-span-7 flex flex-col gap-xl">
         <ErrorText>{error}</ErrorText>
+        {payStatus && (
+          <div
+            className={`rounded-lg border p-md text-body-sm flex items-start gap-sm ${
+              payStatus.mode === 'razorpay'
+                ? 'bg-success-soft/60 border-success/30 text-on-success-soft dark:bg-dark-surface dark:text-dark-on-surface'
+                : payStatus.mode === 'demo'
+                  ? 'bg-warning-soft/70 border-warning/30 text-on-warning-soft dark:bg-dark-surface dark:text-dark-on-surface'
+                  : 'bg-error-soft/80 border-error/30 text-on-error-soft dark:bg-dark-surface dark:text-dark-on-surface'
+            }`}
+          >
+            <Icon name="payments" className="text-[20px] shrink-0 mt-0.5" />
+            <div>
+              <div className="font-semibold">
+                {payStatus.mode === 'razorpay'
+                  ? `Razorpay Checkout Active (${payStatus.keyMode === 'live' ? 'Live' : 'Test'} Mode)`
+                  : payStatus.mode === 'demo'
+                    ? 'Demo Payment Mode Active (No Real Money)'
+                    : 'Online Payment Not Configured on Backend'}
+              </div>
+              <div className="text-body-xs opacity-90 mt-0.5">
+                {payStatus.mode === 'razorpay'
+                  ? 'Orders and signatures are verified via Razorpay API.'
+                  : payStatus.mode === 'demo'
+                    ? 'Using local/demo checkout because ALLOW_DEMO_PAYMENT is enabled and Razorpay keys are unset.'
+                    : 'Set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET (or ALLOW_DEMO_PAYMENT=true for test mode) in backend environment variables.'}
+              </div>
+            </div>
+          </div>
+        )}
         {f && (
           <form
             className="bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-xl shadow-sm flex flex-col gap-xl"
@@ -135,6 +225,103 @@ export default function Settings() {
                 <Field label="Address">
                   <textarea rows={2} value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} />
                 </Field>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-md">
+                  <Field label="GSTIN (optional)">
+                    <input placeholder="23AAACD1234F1Z5" value={f.gstin} onChange={(e) => setF({ ...f, gstin: e.target.value.toUpperCase() })} />
+                  </Field>
+                  <Field label="Invoice prefix">
+                    <input placeholder="D2C-INV-" value={f.invoicePrefix} onChange={(e) => setF({ ...f, invoicePrefix: e.target.value })} />
+                  </Field>
+                </div>
+                <Field label="Invoice footer note">
+                  <input placeholder="Thank you for riding with D2Cabs." value={f.invoiceFooter} onChange={(e) => setF({ ...f, invoiceFooter: e.target.value })} />
+                </Field>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-md">
+                  <Field label="Instagram URL (optional)">
+                    <input placeholder="https://instagram.com/..." value={f.instagram} onChange={(e) => setF({ ...f, instagram: e.target.value })} />
+                  </Field>
+                  <Field label="Facebook URL (optional)">
+                    <input placeholder="https://facebook.com/..." value={f.facebook} onChange={(e) => setF({ ...f, facebook: e.target.value })} />
+                  </Field>
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-lg border-t border-light-outline-variant dark:border-dark-outline-variant">
+              <div className="flex items-center justify-between gap-md mb-md">
+                <div>
+                  <h2 className="text-title-lg font-title">Booking Add-ons</h2>
+                  <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    Extras customers can tick during checkout.
+                  </p>
+                </div>
+                <button
+                  className="inline-flex items-center gap-xs px-md py-xs rounded-sm border border-light-outline dark:border-dark-outline text-label-sm hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant"
+                  type="button"
+                  onClick={() =>
+                    setAddons((prev) => [
+                      ...prev,
+                      { key: `addon_${prev.length + 1}`, label: 'Extra Luggage', price: 200, active: true },
+                    ])
+                  }
+                >
+                  <Icon name="add" className="text-[16px]" />
+                  <span>Add extra</span>
+                </button>
+              </div>
+              <div className="flex flex-col gap-sm">
+                {addons.map((a, idx) => (
+                  <div key={idx} className="grid grid-cols-12 gap-sm items-center text-body-sm">
+                    <input
+                      aria-label="Add-on key"
+                      className="col-span-3 font-mono text-label-sm"
+                      placeholder="key"
+                      value={a.key}
+                      onChange={(e) =>
+                        setAddons((prev) => prev.map((x, i) => (i === idx ? { ...x, key: e.target.value } : x)))
+                      }
+                    />
+                    <input
+                      aria-label="Add-on label"
+                      className="col-span-5"
+                      placeholder="Label"
+                      value={a.label}
+                      onChange={(e) =>
+                        setAddons((prev) => prev.map((x, i) => (i === idx ? { ...x, label: e.target.value } : x)))
+                      }
+                    />
+                    <input
+                      aria-label="Add-on price"
+                      className="col-span-2 tabular-nums"
+                      min="0"
+                      type="number"
+                      value={a.price}
+                      onChange={(e) =>
+                        setAddons((prev) => prev.map((x, i) => (i === idx ? { ...x, price: e.target.value } : x)))
+                      }
+                    />
+                    <div className="col-span-2 flex items-center justify-end gap-xs">
+                      <input
+                        aria-label={`Enable ${a.label}`}
+                        checked={a.active !== false}
+                        type="checkbox"
+                        onChange={(e) =>
+                          setAddons((prev) => prev.map((x, i) => (i === idx ? { ...x, active: e.target.checked } : x)))
+                        }
+                      />
+                      {addons.length > 1 && (
+                        <button
+                          aria-label={`Remove ${a.label}`}
+                          className="text-error p-1 hover:bg-error-container rounded-xs"
+                          type="button"
+                          onClick={() => setAddons((prev) => prev.filter((_, i) => i !== idx))}
+                        >
+                          <Icon name="delete" className="text-[16px]" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
 
@@ -263,39 +450,72 @@ export default function Settings() {
         </section>
       </div>
 
-      <form
-        className="lg:col-span-5 bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-xl shadow-sm flex flex-col gap-lg"
-        onSubmit={changePassword}
-      >
-        <div>
-          <h2 className="text-title-lg font-title">Change password</h2>
-          <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-xs">
-            {user?.name} · {user?.email}
-          </p>
-        </div>
+      <div className="lg:col-span-5 flex flex-col gap-xl">
+        <form
+          className="bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-xl shadow-sm flex flex-col gap-lg"
+          onSubmit={saveProfile}
+        >
+          <div>
+            <h2 className="text-title-lg font-title">Admin profile</h2>
+            <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-xs">
+              Update your operations name and recovery email.
+            </p>
+          </div>
+          <div className="flex flex-col gap-md text-body-sm">
+            <Field label="Name">
+              <input required value={prof.name} onChange={(e) => setProf({ ...prof, name: e.target.value })} />
+            </Field>
+            <Field label="Email">
+              <input required type="email" value={prof.email} onChange={(e) => setProf({ ...prof, email: e.target.value })} />
+            </Field>
+          </div>
+          <ErrorText>{profErr}</ErrorText>
+          <SuccessText>{profMsg}</SuccessText>
+          <div className="flex justify-end pt-sm border-t border-light-outline-variant dark:border-dark-outline-variant">
+            <button
+              className="px-lg py-sm rounded-sm bg-taxi-amber hover:bg-taxi-amber-hover text-on-taxi-amber text-label-lg font-semibold disabled:opacity-50"
+              disabled={profBusy}
+              type="submit"
+            >
+              {profBusy ? 'Saving…' : 'Update profile'}
+            </button>
+          </div>
+        </form>
 
-        <div className="flex flex-col gap-md text-body-sm">
-          <Field label="Current password">
-            <input required type="password" value={cur} onChange={(e) => setCur(e.target.value)} />
-          </Field>
-          <Field label="New password (min 8 characters)">
-            <input maxLength={72} minLength={8} required type="password" value={next} onChange={(e) => setNext(e.target.value)} />
-          </Field>
-        </div>
+        <form
+          className="bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-xl shadow-sm flex flex-col gap-lg"
+          onSubmit={changePassword}
+        >
+          <div>
+            <h2 className="text-title-lg font-title">Change password</h2>
+            <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-xs">
+              {user?.name} · {user?.email}
+            </p>
+          </div>
 
-        <ErrorText>{pwErr}</ErrorText>
-        <SuccessText>{pwMsg}</SuccessText>
+          <div className="flex flex-col gap-md text-body-sm">
+            <Field label="Current password">
+              <input required type="password" value={cur} onChange={(e) => setCur(e.target.value)} />
+            </Field>
+            <Field label="New password (min 8 characters)">
+              <input maxLength={72} minLength={8} required type="password" value={next} onChange={(e) => setNext(e.target.value)} />
+            </Field>
+          </div>
 
-        <div className="flex justify-end pt-sm border-t border-light-outline-variant dark:border-dark-outline-variant">
-          <button
-            className="px-lg py-sm rounded-sm bg-light-primary dark:bg-dark-surface-container text-light-on-primary dark:text-dark-on-surface text-label-lg font-semibold disabled:opacity-50"
-            disabled={pwBusy}
-            type="submit"
-          >
-            {pwBusy ? 'Updating…' : 'Update password'}
-          </button>
-        </div>
-      </form>
+          <ErrorText>{pwErr}</ErrorText>
+          <SuccessText>{pwMsg}</SuccessText>
+
+          <div className="flex justify-end pt-sm border-t border-light-outline-variant dark:border-dark-outline-variant">
+            <button
+              className="px-lg py-sm rounded-sm bg-light-primary dark:bg-dark-surface-container text-light-on-primary dark:text-dark-on-surface text-label-lg font-semibold disabled:opacity-50"
+              disabled={pwBusy}
+              type="submit"
+            >
+              {pwBusy ? 'Updating…' : 'Update password'}
+            </button>
+          </div>
+        </form>
+      </div>
     </div>
   );
 }

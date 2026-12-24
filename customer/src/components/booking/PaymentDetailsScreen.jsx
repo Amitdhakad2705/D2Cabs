@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ADDONS } from '../../data/cabs';
+import { api } from '../../services/api';
 import { formatFareAmount } from '../../utils/bookingDates';
 import { BookingStageHeader, InfoCarousel, DetailsTabs } from './BookingWidgets';
 import Icon from '../Icon';
@@ -15,6 +17,9 @@ export default function PaymentDetailsScreen({
   customerNote = '',
   setCustomerNote,
   addons,
+  availableAddons = ADDONS,
+  appliedCoupon = null,
+  onChangeCoupon,
   onToggleAddon,
   advancePercent = 25,
   payPercent,
@@ -26,6 +31,9 @@ export default function PaymentDetailsScreen({
   onSubmitBooking,
 }) {
   const [breakdownOpen, setBreakdownOpen] = useState(true);
+  const [couponInput, setCouponInput] = useState(appliedCoupon?.code || '');
+  const [couponBusy, setCouponBusy] = useState(false);
+  const [couponErr, setCouponErr] = useState('');
 
   const base = Math.round(fareBreakdown?.fare || 0);
   const driver = Math.round(fareBreakdown?.driverAllowance || 0);
@@ -33,12 +41,33 @@ export default function PaymentDetailsScreen({
   const offerTotal = Math.round(fareBreakdown?.finalAmount || 0);
   const origBaseTotal = Math.round(fareBreakdown?.originalAmount || offerTotal);
   const addonAmount = fareBreakdown?.addonAmount || 0;
+  const couponDiscount = Math.round(fareBreakdown?.couponDiscount || 0);
 
-  const totalWithAddons = offerTotal + addonAmount;
+  const subtotalWithAddons = offerTotal + addonAmount;
+  const totalWithAddons = Math.max(1, subtotalWithAddons - couponDiscount);
   const originalWithAddons = origBaseTotal + addonAmount;
   const offPct =
     originalWithAddons > 0 ? Math.round(((originalWithAddons - totalWithAddons) / originalWithAddons) * 100) : 0;
   const payNowAmt = Math.round((totalWithAddons * payPercent) / 100);
+
+  async function handleApplyCoupon(e) {
+    e?.preventDefault?.();
+    const code = couponInput.trim().toUpperCase();
+    if (!code || couponBusy) return;
+    setCouponBusy(true);
+    setCouponErr('');
+    try {
+      const res = await api.post('/fare/validate-coupon', { code, amount: subtotalWithAddons });
+      if (res?.coupon) {
+        onChangeCoupon?.(res.coupon);
+        setCouponInput(res.coupon.code);
+      }
+    } catch (err) {
+      setCouponErr(err.message || 'Invalid promo code.');
+    } finally {
+      setCouponBusy(false);
+    }
+  }
 
   return (
     <div id="paymentScreen" className="flex-1 flex flex-col animate-fade-in-up">
@@ -168,41 +197,43 @@ export default function PaymentDetailsScreen({
               )}
             </div>
 
-            <div className="rounded-lg bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border p-5 sm:p-6 space-y-4 shadow-sm">
-              <h2 className="font-headline text-headline-sm">Additional Requests</h2>
-              <div id="addonChips" className="space-y-3">
-                {ADDONS.map((addon) => {
-                  const checked = addons.includes(addon.key);
-                  return (
-                    <label
-                      key={addon.key}
-                      data-addon={addon.key}
-                      className={`flex items-center justify-between gap-3 p-3.5 rounded-md border cursor-pointer transition-colors ${
-                        checked
-                          ? 'border-taxi-amber bg-taxi-amber-soft/30 dark:bg-dark-surface-variant'
-                          : 'border-light-border dark:border-dark-border'
-                      }`}
-                    >
-                      <div className="flex items-start gap-3">
-                        <input
-                          checked={checked}
-                          name="addon"
-                          type="checkbox"
-                          value={addon.key}
-                          onChange={() => onToggleAddon(addon.key)}
-                          className="mt-1 rounded text-taxi-amber focus:ring-taxi-amber"
-                        />
-                        <div>
-                          <div className="font-semibold text-body-md">{addon.title}</div>
-                          <div className="text-body-sm text-light-muted dark:text-dark-muted">{addon.desc}</div>
+            {availableAddons.length > 0 && (
+              <div className="rounded-lg bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border p-5 sm:p-6 space-y-4 shadow-sm">
+                <h2 className="font-headline text-headline-sm">Additional Requests</h2>
+                <div id="addonChips" className="space-y-3">
+                  {availableAddons.map((addon) => {
+                    const checked = addons.includes(addon.key);
+                    return (
+                      <label
+                        key={addon.key}
+                        data-addon={addon.key}
+                        className={`flex items-center justify-between gap-3 p-3.5 rounded-md border cursor-pointer transition-colors ${
+                          checked
+                            ? 'border-taxi-amber bg-taxi-amber-soft/30 dark:bg-dark-surface-variant'
+                            : 'border-light-border dark:border-dark-border'
+                        }`}
+                      >
+                        <div className="flex items-start gap-3">
+                          <input
+                            checked={checked}
+                            name="addon"
+                            type="checkbox"
+                            value={addon.key}
+                            onChange={() => onToggleAddon(addon.key)}
+                            className="mt-1 rounded text-taxi-amber focus:ring-taxi-amber"
+                          />
+                          <div>
+                            <div className="font-semibold text-body-md">{addon.title || addon.label}</div>
+                            {addon.desc && <div className="text-body-sm text-light-muted dark:text-dark-muted">{addon.desc}</div>}
+                          </div>
                         </div>
-                      </div>
-                      <span className="font-semibold text-body-md tabular-nums shrink-0">+₹{addon.price}</span>
-                    </label>
-                  );
-                })}
+                        <span className="font-semibold text-body-md tabular-nums shrink-0">+₹{addon.price}</span>
+                      </label>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
+            )}
 
             <div className="rounded-lg bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border p-5 sm:p-6 space-y-4 shadow-sm">
               <h2 className="font-headline text-headline-sm">Payment Option</h2>
@@ -277,8 +308,62 @@ export default function PaymentDetailsScreen({
                   <span className="text-light-muted dark:text-dark-muted">Additional Requests</span>
                   <span className="tabular-nums font-medium">{formatFareAmount(addonAmount)}</span>
                 </div>
+                {couponDiscount > 0 && (
+                  <div className="flex justify-between text-success">
+                    <span>Promo ({fareBreakdown.couponCode})</span>
+                    <span className="tabular-nums font-semibold">-{formatFareAmount(couponDiscount)}</span>
+                  </div>
+                )}
               </div>
             )}
+
+            <div className="border-t border-light-border dark:border-dark-border pt-3 space-y-2">
+              {appliedCoupon ? (
+                <div className="flex items-center justify-between gap-2 px-3 py-2 rounded bg-success-soft text-on-success-soft text-body-sm">
+                  <span className="inline-flex items-center gap-1.5 font-medium">
+                    <Icon name="local_offer" className="text-[16px]" />
+                    <span className="font-mono font-bold">{appliedCoupon.code}</span>
+                    <span>saved {formatFareAmount(couponDiscount)}</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onChangeCoupon?.(null);
+                      setCouponInput('');
+                      setCouponErr('');
+                    }}
+                    className="text-label-sm underline font-semibold shrink-0"
+                  >
+                    Remove
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handleApplyCoupon} className="space-y-1.5">
+                  <div className="flex gap-2">
+                    <input
+                      aria-label="Promo code"
+                      id="promoCodeInput"
+                      placeholder="Have a promo code?"
+                      type="text"
+                      value={couponInput}
+                      onChange={(e) => {
+                        setCouponInput(e.target.value.toUpperCase());
+                        if (couponErr) setCouponErr('');
+                      }}
+                      className="flex-1 min-w-0 h-9 px-3 rounded border border-light-border-strong dark:border-dark-border-strong bg-light-background dark:bg-dark-surface-variant text-body-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-taxi-amber"
+                    />
+                    <button
+                      type="submit"
+                      disabled={couponBusy || !couponInput.trim()}
+                      className="px-3.5 h-9 rounded border border-taxi-amber text-on-taxi-amber-soft dark:text-taxi-amber hover:bg-taxi-amber-soft/50 text-label-md font-semibold shrink-0 disabled:opacity-50"
+                    >
+                      {couponBusy ? '...' : 'Apply'}
+                    </button>
+                  </div>
+                  {couponErr && <div className="text-body-sm text-error">{couponErr}</div>}
+                </form>
+              )}
+            </div>
 
             <div className="border-t border-light-border dark:border-dark-border pt-3 flex items-center justify-between gap-2">
               <div>
@@ -310,6 +395,14 @@ export default function PaymentDetailsScreen({
               <Icon name="verified_user" className="text-[17px] shrink-0" />
               <span>Free cancellation up to 1 hour before pickup</span>
             </div>
+
+            <p className="text-label-sm text-light-muted dark:text-dark-muted">
+              By requesting this ride, you agree to our{' '}
+              <Link to="/terms" className="underline text-info dark:text-taxi-amber font-medium">
+                Terms &amp; Cancellation Policy
+              </Link>
+              .
+            </p>
 
             <button
               id="finalPayBtn"

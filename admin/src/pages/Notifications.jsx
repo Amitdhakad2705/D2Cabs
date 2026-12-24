@@ -12,8 +12,10 @@ function iconForType(type) {
 export default function Notifications() {
   const { data, error, loading, reload } = useFetch(() => api.get('/admin/notifications'));
   const [params, setParams] = useSearchParams();
-  const filter = params.get('filter') === 'unread' ? 'unread' : 'all';
-  const setFilter = (k) => setParams(k === 'unread' ? { filter: 'unread' } : {});
+  const rawFilter = params.get('filter') || 'all';
+  const filter = ['all', 'unread', 'audit'].includes(rawFilter) ? rawFilter : 'all';
+  const setFilter = (k) => setParams(k === 'all' ? {} : { filter: k });
+  const audit = useFetch(() => api.get('/admin/audit-logs?limit=40'), []);
 
   function notifyLayout() {
     window.dispatchEvent(new Event('admin-notifications-changed'));
@@ -43,6 +45,7 @@ export default function Notifications() {
             {[
               ['all', `All (${data?.notifications?.length || 0})`],
               ['unread', `Unread (${data?.unread || 0})`],
+              ['audit', 'Activity Log'],
             ].map(([k, txt]) => (
               <button
                 key={k}
@@ -73,9 +76,38 @@ export default function Notifications() {
         </button>
       </div>
 
-      <ErrorText>{error}</ErrorText>
+      <ErrorText>{error || audit.error}</ErrorText>
 
-      {loading && !data ? (
+      {filter === 'audit' ? (
+        audit.loading && !audit.data ? (
+          <Loading />
+        ) : (
+          <section className="bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md shadow-sm divide-y divide-light-outline-variant dark:divide-dark-outline-variant overflow-hidden">
+            {(audit.data?.logs || []).length === 0 ? (
+              <p className="p-xl text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                No admin activity logged yet.
+              </p>
+            ) : (
+              audit.data.logs.map((log) => (
+                <div key={log._id} className="p-lg flex items-start justify-between gap-md">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-xs">
+                      <span className="px-sm py-0.5 rounded-xs bg-light-surface-variant dark:bg-dark-surface-variant font-mono text-label-sm">
+                        {log.action}
+                      </span>
+                      <span className="text-label-sm font-semibold">{log.actorName}</span>
+                    </div>
+                    <p className="text-body-sm text-light-on-surface dark:text-dark-on-surface mt-xs">{log.summary}</p>
+                  </div>
+                  <span className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums shrink-0">
+                    {fmtDateTime(log.createdAt)}
+                  </span>
+                </div>
+              ))
+            )}
+          </section>
+        )
+      ) : loading && !data ? (
         <Loading />
       ) : (
         data && (

@@ -36,6 +36,7 @@ export const updateProfile = asyncHandler(async (req, res) => {
   await user.save();
   res.json({ success: true, user });
 });
+export const adminUpdateProfile = updateProfile;
 
 /* ----------------------------- Saved addresses ----------------------------- */
 
@@ -97,67 +98,76 @@ export const adminChangePassword = makeChangePassword(ADMIN_COOKIE);
 const hashOtp = (userId, otp) =>
   crypto.createHmac('sha256', env.jwtSecret).update(`${userId}:${otp}`).digest('hex');
 
-async function findCustomerByIdentifier(identifier) {
+async function findUserByIdentifier(identifier, role = ROLES.CUSTOMER) {
   if (!isString(identifier) || !identifier.trim()) return null;
   const id = identifier.trim();
   const lookup = id.includes('@') ? { email: id.toLowerCase() } : { phone: normalizePhone(id) };
   if (lookup.phone === null) return null;
-  const user = await User.findOne({ ...lookup, role: ROLES.CUSTOMER });
+  const user = await User.findOne({ ...lookup, role });
   return user && user.isActive ? user : null;
 }
 
-export const forgotPassword = asyncHandler(async (req, res) => {
-  const generic = {
-    success: true,
-    message: 'If an account exists, a 6-digit OTP has been sent to its registered email address.',
-  };
-  const user = await findCustomerByIdentifier(req.body?.identifier);
-  if (!user) return res.json(generic); // same answer whether the account exists or not
+function makeForgotPassword(role) {
+  return asyncHandler(async (req, res) => {
+    const generic = {
+      success: true,
+      message: 'If an account exists, a 6-digit OTP has been sent to its registered email address.',
+    };
+    const user = await findUserByIdentifier(req.body?.identifier, role);
+    if (!user) return res.json(generic); // same answer whether the account exists or not
 
-  const recent = await PasswordReset.findOne({ userId: user._id, createdAt: { $gt: new Date(Date.now() - 60000) } });
-  if (recent) return res.json(generic); // one OTP per minute
+    const recent = await PasswordReset.findOne({ userId: user._id, createdAt: { $gt: new Date(Date.now() - 60000) } });
+    if (recent) return res.json(generic); // one OTP per minute
 
-  await PasswordReset.deleteMany({ userId: user._id });
-  const otp = String(crypto.randomInt(100000, 1000000));
-  await PasswordReset.create({
-    userId: user._id,
-    otpHash: hashOtp(user._id, otp),
-    expiresAt: new Date(Date.now() + OTP_MINUTES * 60000),
+    await PasswordReset.deleteMany({ userId: user._id });
+    const otp = String(crypto.randomInt(100000, 1000000));
+    await PasswordReset.create({
+      userId: user._id,
+      otpHash: hashOtp(user._id, otp),
+      expiresAt: new Date(Date.now() + OTP_MINUTES * 60000),
+    });
+    await sendMail({
+      to: user.email,
+      subject: role === ROLES.ADMIN ? 'D2Cabs Admin password reset OTP' : 'D2Cabs password reset OTP',
+      text: `Your D2Cabs OTP is ${otp}. It is valid for ${OTP_MINUTES} minutes. If you did not ask for this, ignore this email.`,
+    });
+    res.json(generic);
   });
-  await sendMail({
-    to: user.email,
-    subject: 'D2Cabs password reset OTP',
-    text: `Your D2Cabs OTP is ${otp}. It is valid for ${OTP_MINUTES} minutes. If you did not ask for this, ignore this email.`,
+}
+
+function makeResetPassword(role) {
+  return asyncHandler(async (req, res) => {
+    const { identifier, otp, newPassword } = req.body || {};
+    const bad = new ApiError(400, 'The OTP is invalid or has expired.');
+    if (!isString(otp) || !/^\d{6}$/.test(otp)) throw bad;
+    if (!validatePassword(newPassword)) throw new ApiError(400, 'New password must be 8 to 72 characters.');
+
+    const user = await findUserByIdentifier(identifier, role);
+    if (!user) throw bad;
+    const reset = await PasswordReset.findOne({ userId: user._id, expiresAt: { $gt: new Date() } }).sort({ createdAt: -1 });
+    if (!reset) throw bad;
+
+    // Count the try BEFORE checking, so guessing is limited to 5 attempts per OTP.
+    const attempt = await PasswordReset.findOneAndUpdate(
+      { _id: reset._id, attempts: { $lt: MAX_OTP_ATTEMPTS } },
+      { $inc: { attempts: 1 } },
+      { new: true }
+    );
+    if (!attempt) throw new ApiError(429, 'Too many wrong attempts. Please request a new OTP.');
+
+    const a = Buffer.from(hashOtp(user._id, otp));
+    const b = Buffer.from(reset.otpHash);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) throw bad;
+
+    user.passwordHash = await bcrypt.hash(newPassword, ROUNDS);
+    user.passwordChangedAt = new Date();
+    await user.save();
+    await PasswordReset.deleteMany({ userId: user._id });
+    res.json({ success: true, message: 'Password changed. Please log in.' });
   });
-  res.json(generic);
-});
+}
 
-export const resetPassword = asyncHandler(async (req, res) => {
-  const { identifier, otp, newPassword } = req.body || {};
-  const bad = new ApiError(400, 'The OTP is invalid or has expired.');
-  if (!isString(otp) || !/^\d{6}$/.test(otp)) throw bad;
-  if (!validatePassword(newPassword)) throw new ApiError(400, 'New password must be 8 to 72 characters.');
-
-  const user = await findCustomerByIdentifier(identifier);
-  if (!user) throw bad;
-  const reset = await PasswordReset.findOne({ userId: user._id, expiresAt: { $gt: new Date() } }).sort({ createdAt: -1 });
-  if (!reset) throw bad;
-
-  // Count the try BEFORE checking, so guessing is limited to 5 attempts per OTP.
-  const attempt = await PasswordReset.findOneAndUpdate(
-    { _id: reset._id, attempts: { $lt: MAX_OTP_ATTEMPTS } },
-    { $inc: { attempts: 1 } },
-    { new: true }
-  );
-  if (!attempt) throw new ApiError(429, 'Too many wrong attempts. Please request a new OTP.');
-
-  const a = Buffer.from(hashOtp(user._id, otp));
-  const b = Buffer.from(reset.otpHash);
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) throw bad;
-
-  user.passwordHash = await bcrypt.hash(newPassword, ROUNDS);
-  user.passwordChangedAt = new Date();
-  await user.save();
-  await PasswordReset.deleteMany({ userId: user._id });
-  res.json({ success: true, message: 'Password changed. Please log in.' });
-});
+export const forgotPassword = makeForgotPassword(ROLES.CUSTOMER);
+export const resetPassword = makeResetPassword(ROLES.CUSTOMER);
+export const adminForgotPassword = makeForgotPassword(ROLES.ADMIN);
+export const adminResetPassword = makeResetPassword(ROLES.ADMIN);

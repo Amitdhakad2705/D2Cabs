@@ -19,10 +19,16 @@ export function AuthProvider({ children }) {
     const r = await api.post('/admin/auth/login', { identifier, password });
     setUser(r.user);
   }
+  async function reload() {
+    const res = await api.get('/admin/auth/me').catch(() => null);
+    if (res?.user) setUser(res.user);
+    return res?.user || null;
+  }
+
   async function logout() {
     await api.post('/admin/auth/logout').catch(() => {});
     setUser(null);
   }
 
-  return <AuthContext.Provider value={{ user, loading, login, logout }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, loading, login, logout, reload }}>{children}</AuthContext.Provider>;
 }

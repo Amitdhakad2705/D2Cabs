@@ -1,4 +1,5 @@
 import { env } from '../config/env.js';
+import { ApiError } from '../utils/ApiError.js';
 
 export function notFound(req, res) {
   res.status(404).json({ success: false, message: `Route not found: ${req.method} ${req.originalUrl}` });
@@ -27,7 +28,7 @@ export function errorHandler(err, _req, res, _next) {
 
   if (status >= 500) {
     console.error(err);
-    if (env.isProd) message = 'Something went wrong. Please try again.';
+    if (env.isProd && !(err instanceof ApiError)) message = 'Something went wrong. Please try again.';
   }
 
   res.status(status).json({ success: false, message });

@@ -1,7 +1,9 @@
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
+import AuditLog from '../models/AuditLog.js';
 import Booking from '../models/Booking.js';
 import Cab from '../models/Cab.js';
+import Coupon from '../models/Coupon.js';
 import Driver from '../models/Driver.js';
 import Feedback from '../models/Feedback.js';
 import Payment from '../models/Payment.js';
@@ -97,10 +99,25 @@ export const createBooking = asyncHandler(async (req, res) => {
   }
   const breakdown = priceForCab(cab, trip, rulesFromSettings(settings));
 
-  // 5. add-ons (prices come from the server, not the browser)
+  // 5. add-ons & promo coupon (prices come from the server, not the browser)
+  const addonsMap = Setting.getAddonsMap(settings);
   const addons = Array.isArray(b.addons) ? [...new Set(b.addons)] : [];
-  if (!addons.every((k) => isString(k) && Object.hasOwn(ADDONS, k))) throw new ApiError(400, 'Unknown add-on.');
-  const addonAmount = addons.reduce((sum, k) => sum + ADDONS[k].price, 0);
+  if (!addons.every((k) => isString(k) && Object.hasOwn(addonsMap, k))) throw new ApiError(400, 'Unknown add-on.');
+  const addonAmount = addons.reduce((sum, k) => sum + addonsMap[k].price, 0);
+
+  const grossFinal = breakdown.finalAmount + addonAmount;
+  let couponDoc = null;
+  let couponDiscount = 0;
+  let couponCode = '';
+  if (isString(b.couponCode) && b.couponCode.trim()) {
+    const rawCode = b.couponCode.trim().toUpperCase();
+    couponDoc = await Coupon.findOne({ code: rawCode });
+    if (!couponDoc) throw new ApiError(400, 'Invalid promo code.');
+    const check = couponDoc.computeDiscount(grossFinal);
+    if (!check.ok) throw new ApiError(400, check.reason);
+    couponDiscount = check.discount;
+    couponCode = couponDoc.code;
+  }
 
   // 6. spam guard
   const openRequests = await Booking.countDocuments({ customerId: req.user._id, bookingStatus: BOOKING_STATUS.PENDING });
@@ -131,7 +148,9 @@ export const createBooking = asyncHandler(async (req, res) => {
       gst: breakdown.gst,
       originalAmount: breakdown.originalAmount + addonAmount,
       discountAmount: breakdown.discountAmount,
-      finalAmount: breakdown.finalAmount + addonAmount,
+      couponCode,
+      couponDiscount,
+      finalAmount: Math.max(1, grossFinal - couponDiscount),
     },
     addons,
     customerDetails: {
@@ -144,6 +163,10 @@ export const createBooking = asyncHandler(async (req, res) => {
     customerNote: isString(b.customerNote) ? b.customerNote.trim().slice(0, 500) : '',
     statusHistory: [{ status: BOOKING_STATUS.PENDING, by: req.user._id, note: 'Booking requested' }],
   });
+
+  if (couponDoc) {
+    await Coupon.updateOne({ _id: couponDoc._id }, { $inc: { usedCount: 1 } });
+  }
 
   await Promise.all([
     notifyCustomer({
@@ -521,6 +544,13 @@ export const adminApprove = asyncHandler(async (req, res) => {
       booking,
     });
   }
+  await AuditLog.record({
+    user: req.user,
+    action: 'BOOKING_APPROVED',
+    targetType: 'Booking',
+    targetId: booking.bookingId,
+    summary: `Approved booking ${booking.bookingId} (${booking.customerDetails.name})`,
+  });
   res.json({ success: true, booking });
 });
 
@@ -542,6 +572,13 @@ export const adminReject = asyncHandler(async (req, res) => {
       booking,
     });
   }
+  await AuditLog.record({
+    user: req.user,
+    action: 'BOOKING_REJECTED',
+    targetType: 'Booking',
+    targetId: booking.bookingId,
+    summary: `Rejected ${booking.bookingId}: ${reason}`,
+  });
   res.json({ success: true, booking });
 });
 
@@ -696,5 +733,172 @@ export const adminRecordCash = asyncHandler(async (req, res) => {
       booking,
     });
   }
+  await AuditLog.record({
+    user: req.user,
+    action: 'CASH_PAYMENT_RECORDED',
+    targetType: 'Booking',
+    targetId: booking.bookingId,
+    summary: `Recorded ${money(amount)} cash/UPI for ${booking.bookingId}`,
+  });
   res.status(201).json({ success: true, payment, booking: updated });
+});
+
+export const adminUpdateBooking = asyncHandler(async (req, res) => {
+  const b = req.body;
+  if (!isPlainObject(b)) throw new ApiError(400, 'Invalid request body.');
+  const booking = await loadBooking(req);
+
+  if ([BOOKING_STATUS.COMPLETED, BOOKING_STATUS.CANCELLED, BOOKING_STATUS.REJECTED].includes(booking.bookingStatus)) {
+    throw new ApiError(409, 'Completed, cancelled, or rejected bookings cannot be rescheduled or edited.');
+  }
+
+  const changes = [];
+  let scheduleChanged = false;
+
+  if (b.pickupAddress !== undefined) {
+    if (!isString(b.pickupAddress) || !b.pickupAddress.trim() || b.pickupAddress.trim().length > 300) {
+      throw new ApiError(400, 'pickupAddress must be 1-300 characters.');
+    }
+    if (b.pickupAddress.trim() !== booking.pickup.address) {
+      booking.pickup.address = b.pickupAddress.trim();
+      changes.push('pickup address');
+      scheduleChanged = true;
+    }
+  }
+  if (b.dropAddress !== undefined) {
+    if (!isString(b.dropAddress) || !b.dropAddress.trim() || b.dropAddress.trim().length > 300) {
+      throw new ApiError(400, 'dropAddress must be 1-300 characters.');
+    }
+    if (b.dropAddress.trim() !== booking.drop.address) {
+      booking.drop.address = b.dropAddress.trim();
+      changes.push('drop address');
+      scheduleChanged = true;
+    }
+  }
+
+  const nextDateStr = b.journeyDate !== undefined ? b.journeyDate : booking.journeyDate.toISOString().slice(0, 10);
+  const nextTimeStr = b.journeyTime !== undefined ? b.journeyTime : booking.journeyTime;
+  if (b.journeyDate !== undefined || b.journeyTime !== undefined) {
+    parseDateOnly(nextDateStr, 'journeyDate');
+    if (!isString(nextTimeStr) || !TIME_RE.test(nextTimeStr)) throw new ApiError(400, 'journeyTime must be HH:mm.');
+    const durationMs = Math.max(3600000, booking.endAt.getTime() - booking.startAt.getTime());
+    const nextStart = new Date(`${nextDateStr}T${nextTimeStr}:00${BUSINESS_UTC_OFFSET}`);
+    booking.journeyDate = parseDateOnly(nextDateStr, 'journeyDate');
+    booking.journeyTime = nextTimeStr;
+    booking.startAt = nextStart;
+    if (booking.tripType !== 'round_trip') {
+      booking.endAt = new Date(nextStart.getTime() + durationMs);
+    }
+    changes.push(`schedule (${nextDateStr} ${nextTimeStr})`);
+    scheduleChanged = true;
+  }
+
+  if (booking.tripType === 'round_trip' && (b.returnDate !== undefined || b.returnTime !== undefined)) {
+    const rDate = b.returnDate || booking.returnDate?.toISOString().slice(0, 10);
+    const rTime = b.returnTime || booking.returnTime;
+    if (rDate && rTime) {
+      parseDateOnly(rDate, 'returnDate');
+      if (!isString(rTime) || !TIME_RE.test(rTime)) throw new ApiError(400, 'returnTime must be HH:mm.');
+      const nextEnd = new Date(`${rDate}T${rTime}:00${BUSINESS_UTC_OFFSET}`);
+      if (nextEnd <= booking.startAt) throw new ApiError(400, 'Return time must be after pickup time.');
+      booking.returnDate = parseDateOnly(rDate, 'returnDate');
+      booking.returnTime = rTime;
+      booking.endAt = nextEnd;
+      changes.push(`return (${rDate} ${rTime})`);
+      scheduleChanged = true;
+    }
+  }
+
+  if (b.cabId !== undefined && String(b.cabId) !== String(booking.cabId)) {
+    const cab = await Cab.findById(b.cabId).lean();
+    if (!cab) throw new ApiError(404, 'Selected cab category not found.');
+    booking.cabId = cab._id;
+    changes.push(`cab (${cab.name})`);
+  }
+
+  if (b.manualAdjustment !== undefined) {
+    const adj = Number(b.manualAdjustment);
+    if (!Number.isInteger(adj) || adj < -50000 || adj > 50000) {
+      throw new ApiError(400, 'manualAdjustment must be a whole number between -50000 and 50000.');
+    }
+    const prevAdj = booking.fare.manualAdjustment || 0;
+    const baseWithoutAdj = booking.fare.finalAmount - prevAdj;
+    const nextFinal = Math.max(booking.paidAmount || 1, baseWithoutAdj + adj);
+    booking.fare.manualAdjustment = adj;
+    booking.fare.finalAmount = nextFinal;
+    if (booking.paidAmount >= nextFinal) booking.paymentStatus = PAYMENT_STATUS.PAID;
+    else if (booking.paidAmount > 0) booking.paymentStatus = PAYMENT_STATUS.PARTIALLY_PAID;
+    else if (booking.bookingStatus !== BOOKING_STATUS.PENDING) booking.paymentStatus = PAYMENT_STATUS.PENDING;
+    changes.push(`fare adjustment (${adj >= 0 ? `+${adj}` : adj})`);
+  }
+
+  if (b.adjustmentNote !== undefined) {
+    booking.fare.adjustmentNote = isString(b.adjustmentNote) ? b.adjustmentNote.trim().slice(0, 200) : '';
+  }
+  if (b.adminNote !== undefined && isString(b.adminNote)) {
+    booking.adminNote = b.adminNote.trim().slice(0, 1000);
+  }
+
+  if (!changes.length && b.adminNote === undefined && b.adjustmentNote === undefined) {
+    throw new ApiError(400, 'No changes provided.');
+  }
+
+  const summaryNote = changes.length
+    ? `Admin edited: ${changes.join(', ')}${booking.fare.adjustmentNote ? ` (${booking.fare.adjustmentNote})` : ''}`
+    : 'Admin updated booking notes';
+  booking.statusHistory.push({ status: booking.bookingStatus, by: req.user._id, note: summaryNote });
+  await booking.save();
+
+  if (scheduleChanged) {
+    const user = await customerOf(booking);
+    if (user) {
+      await notifyCustomer({
+        user,
+        type: 'BOOKING_UPDATED',
+        title: `Booking ${booking.bookingId} updated`,
+        message: `Your trip ${booking.bookingId} has been updated: ${booking.pickup.address} to ${booking.drop.address} on ${booking.journeyDate.toISOString().slice(0, 10)} at ${booking.journeyTime}. Total fare: ${money(booking.fare.finalAmount)}.`,
+        booking,
+      });
+    }
+  }
+
+  await AuditLog.record({
+    user: req.user,
+    action: 'BOOKING_EDITED',
+    targetType: 'Booking',
+    targetId: booking.bookingId,
+    summary: `${booking.bookingId}: ${summaryNote}`,
+  });
+
+  const populated = await Booking.findById(booking._id).populate('cabId', 'key name category').populate('driverId', 'name phone vehicleNumber').lean();
+  res.json({ success: true, booking: populated });
+});
+
+export const adminRemindPayment = asyncHandler(async (req, res) => {
+  const booking = await loadBooking(req);
+  const due = Math.max(0, (booking.fare?.finalAmount || 0) - (booking.paidAmount || 0));
+  if (due <= 0) throw new ApiError(409, 'This booking has no remaining balance.');
+  if ([BOOKING_STATUS.PENDING, BOOKING_STATUS.CANCELLED, BOOKING_STATUS.REJECTED].includes(booking.bookingStatus)) {
+    throw new ApiError(409, 'Payment reminder can only be sent for confirmed/active/completed bookings.');
+  }
+  const user = await customerOf(booking);
+  if (!user) throw new ApiError(404, 'Customer account not found.');
+
+  await notifyCustomer({
+    user,
+    type: 'PAYMENT_REMINDER',
+    title: `Payment reminder for ${booking.bookingId}`,
+    message: `Friendly reminder: Balance of ${money(due)} is pending for your D2Cabs ride ${booking.bookingId} (${booking.pickup.address} to ${booking.drop.address}). Please pay via your Dashboard.`,
+    booking,
+  });
+
+  await AuditLog.record({
+    user: req.user,
+    action: 'PAYMENT_REMINDER_SENT',
+    targetType: 'Booking',
+    targetId: booking.bookingId,
+    summary: `Sent payment reminder of ${money(due)} for ${booking.bookingId}`,
+  });
+
+  res.json({ success: true, message: `Payment reminder sent to ${user.name}.` });
 });

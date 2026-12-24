@@ -233,6 +233,120 @@ function CashModal({ booking, onDone, onClose }) {
   );
 }
 
+function EditBookingModal({ booking, onDone, onClose }) {
+  const cabs = useFetch(() => api.get('/admin/cabs'));
+  const [f, setF] = useState({
+    pickupAddress: booking.pickup?.address || '',
+    dropAddress: booking.drop?.address || '',
+    journeyDate: booking.journeyDate ? String(booking.journeyDate).slice(0, 10) : '',
+    journeyTime: booking.journeyTime || '09:00',
+    returnDate: booking.returnDate ? String(booking.returnDate).slice(0, 10) : '',
+    returnTime: booking.returnTime || '18:00',
+    cabId: booking.cabId?._id || '',
+    manualAdjustment: String(booking.fare?.manualAdjustment || 0),
+    adjustmentNote: booking.fare?.adjustmentNote || '',
+  });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+
+  async function save(e) {
+    e.preventDefault();
+    setBusy(true);
+    setErr('');
+    try {
+      const payload = {
+        pickupAddress: f.pickupAddress.trim(),
+        dropAddress: f.dropAddress.trim(),
+        journeyDate: f.journeyDate,
+        journeyTime: f.journeyTime,
+        cabId: f.cabId || undefined,
+        manualAdjustment: Number(f.manualAdjustment) || 0,
+        adjustmentNote: f.adjustmentNote.trim(),
+      };
+      if (booking.tripType === 'round_trip') {
+        payload.returnDate = f.returnDate;
+        payload.returnTime = f.returnTime;
+      }
+      await api.patch(`/admin/bookings/${booking._id}`, payload);
+      onDone();
+    } catch (e2) {
+      setErr(e2.message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal title={`Edit / Reschedule ${booking.bookingId}`} onClose={onClose}>
+      <form className="flex flex-col gap-md" onSubmit={save}>
+        <Field label="Pickup address">
+          <input required value={f.pickupAddress} onChange={(e) => setF({ ...f, pickupAddress: e.target.value })} />
+        </Field>
+        <Field label="Drop address">
+          <input required value={f.dropAddress} onChange={(e) => setF({ ...f, dropAddress: e.target.value })} />
+        </Field>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-md">
+          <Field label="Journey date">
+            <input required type="date" value={f.journeyDate} onChange={(e) => setF({ ...f, journeyDate: e.target.value })} />
+          </Field>
+          <Field label="Pickup time">
+            <input required type="time" value={f.journeyTime} onChange={(e) => setF({ ...f, journeyTime: e.target.value })} />
+          </Field>
+        </div>
+        {booking.tripType === 'round_trip' && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-md">
+            <Field label="Return date">
+              <input required type="date" value={f.returnDate} onChange={(e) => setF({ ...f, returnDate: e.target.value })} />
+            </Field>
+            <Field label="Return time">
+              <input required type="time" value={f.returnTime} onChange={(e) => setF({ ...f, returnTime: e.target.value })} />
+            </Field>
+          </div>
+        )}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-md">
+          <Field label="Cab category">
+            <select value={f.cabId} onChange={(e) => setF({ ...f, cabId: e.target.value })}>
+              {(cabs.data?.cabs || []).map((c) => (
+                <option key={c._id} value={c._id}>
+                  {c.name} ({c.category})
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field hint="Use + for extra toll/waiting, - for discount" label="Fare adjustment (₹)">
+            <input
+              max="50000"
+              min="-50000"
+              type="number"
+              value={f.manualAdjustment}
+              onChange={(e) => setF({ ...f, manualAdjustment: e.target.value })}
+            />
+          </Field>
+        </div>
+        <Field label="Adjustment reason (optional)">
+          <input
+            placeholder="e.g. Toll/parking extra or goodwill discount"
+            value={f.adjustmentNote}
+            onChange={(e) => setF({ ...f, adjustmentNote: e.target.value })}
+          />
+        </Field>
+        <ErrorText>{err}</ErrorText>
+        <div className="flex justify-end gap-sm pt-sm">
+          <button className="px-lg py-sm rounded-sm border border-light-outline dark:border-dark-outline text-label-lg" type="button" onClick={onClose}>
+            Cancel
+          </button>
+          <button
+            className="px-lg py-sm rounded-sm bg-taxi-amber hover:bg-taxi-amber-hover text-on-taxi-amber text-label-lg font-semibold disabled:opacity-50"
+            disabled={busy}
+            type="submit"
+          >
+            {busy ? 'Saving…' : 'Save changes'}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
 function RefundModal({ payment, onDone, onClose }) {
   const max = payment.amount - (payment.refund?.amount || 0);
   const [amount, setAmount] = useState(String(max));
@@ -250,10 +364,13 @@ function RefundModal({ payment, onDone, onClose }) {
       setBusy(false);
     }
   }
+  const isManual = !payment.razorpayPaymentId || payment.razorpayPaymentId.startsWith('pay_demo_');
   return (
     <Modal title="Refund payment" onClose={onClose}>
       <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-        Refund goes back to the customer&apos;s original payment method through Razorpay. Maximum: {inr(max)}
+        {isManual
+          ? `Records a manual/demo refund in D2Cabs and updates booking balance. Maximum: ${inr(max)}`
+          : `Refund goes back to the customer's original payment method through Razorpay. Maximum: ${inr(max)}`}
       </p>
       <Field label="Refund amount (₹)"><input max={max} min="1" type="number" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
       <Field label="Reason"><input value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
@@ -465,6 +582,22 @@ export default function BookingDetail() {
                 <div className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Advance choice</div>
                 <div className="text-title-md font-semibold tabular-nums mt-xs">{b.payPercent}%</div>
               </div>
+              {b.fare.couponDiscount > 0 && (
+                <div className="p-md rounded-sm bg-success-container/60 text-on-success-container">
+                  <div className="text-label-sm">Promo ({b.fare.couponCode})</div>
+                  <div className="text-title-md font-semibold tabular-nums mt-xs">-{inr(b.fare.couponDiscount)}</div>
+                </div>
+              )}
+              {b.fare.manualAdjustment !== 0 && b.fare.manualAdjustment !== undefined && (
+                <div className="p-md rounded-sm bg-light-surface-container-low dark:bg-dark-surface-container-low">
+                  <div className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    Adjustment{b.fare.adjustmentNote ? ` (${b.fare.adjustmentNote})` : ''}
+                  </div>
+                  <div className="text-title-md font-semibold tabular-nums mt-xs">
+                    {b.fare.manualAdjustment > 0 ? `+${inr(b.fare.manualAdjustment)}` : `-${inr(Math.abs(b.fare.manualAdjustment))}`}
+                  </div>
+                </div>
+              )}
               <div className="p-md rounded-sm bg-light-surface-container-low dark:bg-dark-surface-container-low">
                 <div className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Total</div>
                 <div className="text-title-md font-bold tabular-nums mt-xs">{inr(b.fare.finalAmount)}</div>
@@ -522,7 +655,7 @@ export default function BookingDetail() {
                         <div className="font-semibold tabular-nums">{inr(p.amount)}</div>
                         <Badge status={p.status} />
                         {p.refund?.amount > 0 && <small className="text-label-sm">refunded {inr(p.refund.amount)}</small>}
-                        {p.status === 'PAID' && p.razorpayPaymentId && (
+                        {p.status === 'PAID' && (
                           <button
                             className="px-sm py-xs rounded-xs border border-light-outline dark:border-dark-outline text-label-sm hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant"
                             type="button"
@@ -661,13 +794,34 @@ export default function BookingDetail() {
             )}
 
             {!['PENDING', 'REJECTED', 'CANCELLED'].includes(st) && due > 0 && (
+              <>
+                <button
+                  className="w-full px-lg py-sm rounded-sm bg-light-primary dark:bg-dark-surface-container text-light-on-primary dark:text-dark-on-surface text-label-lg font-semibold disabled:opacity-50"
+                  disabled={busy}
+                  type="button"
+                  onClick={() => setModal('cash')}
+                >
+                  Record cash payment
+                </button>
+                <button
+                  className="w-full px-lg py-sm rounded-sm border border-taxi-amber text-on-taxi-amber-soft dark:text-taxi-amber text-label-lg font-semibold hover:bg-taxi-amber-soft/30 disabled:opacity-50"
+                  disabled={busy}
+                  type="button"
+                  onClick={() => post('remind-payment', {})}
+                >
+                  Send payment reminder
+                </button>
+              </>
+            )}
+
+            {!['COMPLETED', 'REJECTED', 'CANCELLED'].includes(st) && (
               <button
-                className="w-full px-lg py-sm rounded-sm bg-light-primary dark:bg-dark-surface-container text-light-on-primary dark:text-dark-on-surface text-label-lg font-semibold disabled:opacity-50"
+                className="w-full px-lg py-sm rounded-sm border border-light-outline dark:border-dark-outline hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-label-lg disabled:opacity-50"
                 disabled={busy}
                 type="button"
-                onClick={() => setModal('cash')}
+                onClick={() => setModal('edit')}
               >
-                Record cash payment
+                Edit / Reschedule booking
               </button>
             )}
 
@@ -733,6 +887,16 @@ export default function BookingDetail() {
       )}
       {modal === 'cash' && (
         <CashModal
+          booking={b}
+          onClose={() => setModal(null)}
+          onDone={() => {
+            setModal(null);
+            reload();
+          }}
+        />
+      )}
+      {modal === 'edit' && (
+        <EditBookingModal
           booking={b}
           onClose={() => setModal(null)}
           onDone={() => {

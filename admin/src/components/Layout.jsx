@@ -1,8 +1,28 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { Icon, fmtHeaderToday } from './ui';
+
+function playAlertTone() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    gain.gain.setValueAtTime(0.06, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.25);
+  } catch {
+    // Ignore audio context autoplay errors
+  }
+}
 
 const NAV = [
   ['/', 'dashboard', 'Dashboard'],
@@ -10,6 +30,8 @@ const NAV = [
   ['/customers', 'group', 'Customers'],
   ['/cabs', 'directions_car', 'Cabs'],
   ['/drivers', 'badge', 'Drivers'],
+  ['/coupons', 'local_offer', 'Promo Codes'],
+  ['/inquiries', 'contact_mail', 'Inquiries'],
   ['/payments', 'payments', 'Payments'],
   ['/feedback', 'star', 'Feedback'],
   ['/notifications', 'notifications', 'Notifications'],
@@ -23,6 +45,8 @@ const TITLES = {
   '/customers': 'Customers',
   '/cabs': 'Cabs & Pricing',
   '/drivers': 'Drivers',
+  '/coupons': 'Promo Codes',
+  '/inquiries': 'Inquiries & Leads',
   '/payments': 'Payments',
   '/feedback': 'Feedback & Ratings',
   '/notifications': 'Notifications',
@@ -45,6 +69,9 @@ export default function Layout() {
   const navigate = useNavigate();
   const [unread, setUnread] = useState(0);
   const [pendingCount, setPendingCount] = useState(0);
+  const [newInquiries, setNewInquiries] = useState(0);
+  const [newAlertBanner, setNewAlertBanner] = useState(false);
+  const prevPendingRef = useRef(null);
   const [quickQ, setQuickQ] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
   const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
@@ -53,7 +80,23 @@ export default function Layout() {
     let stop = false;
     const tick = () => {
       api.get('/admin/notifications').then((r) => !stop && setUnread(r.unread || 0)).catch(() => {});
-      api.get('/admin/dashboard').then((r) => !stop && setPendingCount(r.stats?.pendingRequests || 0)).catch(() => {});
+      api
+        .get('/admin/inquiries?limit=1')
+        .then((r) => !stop && setNewInquiries(r.newCount || 0))
+        .catch(() => {});
+      api
+        .get('/admin/dashboard')
+        .then((r) => {
+          if (stop) return;
+          const nextPending = r.stats?.pendingRequests || 0;
+          if (prevPendingRef.current !== null && nextPending > prevPendingRef.current) {
+            setNewAlertBanner(true);
+            playAlertTone();
+          }
+          prevPendingRef.current = nextPending;
+          setPendingCount(nextPending);
+        })
+        .catch(() => {});
     };
     tick();
     const id = setInterval(tick, 30000);
@@ -126,6 +169,11 @@ export default function Layout() {
                 {to === '/notifications' && unread > 0 && (
                   <span className="inline-flex items-center justify-center min-w-6 h-6 px-xs rounded-full bg-error text-on-error text-label-sm font-semibold tabular-nums">
                     {unread}
+                  </span>
+                )}
+                {to === '/inquiries' && newInquiries > 0 && (
+                  <span className="inline-flex items-center justify-center min-w-6 h-6 px-xs rounded-full bg-taxi-amber text-on-taxi-amber text-label-sm font-semibold tabular-nums">
+                    {newInquiries}
                   </span>
                 )}
               </NavLink>
@@ -219,6 +267,31 @@ export default function Layout() {
         </header>
 
         <main className="p-lg lg:p-2xl flex-1">
+          {newAlertBanner && (
+            <div className="no-print mb-lg p-md rounded-md bg-warning-container border border-taxi-amber text-on-warning-container flex flex-wrap items-center justify-between gap-md">
+              <div className="flex items-center gap-sm text-body-sm font-semibold">
+                <Icon name="notifications_active" className="text-[20px] text-taxi-amber" />
+                <span>New booking request received! ({pendingCount} pending approval)</span>
+              </div>
+              <div className="flex items-center gap-sm">
+                <Link
+                  className="px-md py-xs rounded-sm bg-taxi-amber text-on-taxi-amber text-label-sm font-semibold"
+                  to="/bookings?status=PENDING"
+                  onClick={() => setNewAlertBanner(false)}
+                >
+                  Review now
+                </Link>
+                <button
+                  aria-label="Dismiss alert"
+                  className="p-1 rounded-sm hover:opacity-75"
+                  type="button"
+                  onClick={() => setNewAlertBanner(false)}
+                >
+                  <Icon name="close" className="text-[18px]" />
+                </button>
+              </div>
+            </div>
+          )}
           <Outlet />
         </main>
       </div>

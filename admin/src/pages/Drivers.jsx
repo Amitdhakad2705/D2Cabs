@@ -10,20 +10,37 @@ import {
   Modal,
   Pager,
   fmtDate,
+  fmtDateTime,
   inr,
   telUrl,
   useFetch,
   whatsappUrl,
 } from '../components/ui';
 
+const toDateInput = (d) => (d ? String(d).slice(0, 10) : '');
+
+function getDocAlert(d) {
+  const dates = [d.licenseExpiry, d.rcExpiry, d.insuranceExpiry, d.permitExpiry].filter(Boolean).map((v) => new Date(v).getTime());
+  if (!dates.length) return null;
+  const now = Date.now();
+  if (dates.some((ts) => ts < now)) return { label: 'Doc expired', cls: 'bg-error-container text-on-error-container' };
+  if (dates.some((ts) => ts - now <= 30 * 86400000)) return { label: 'Expiring <30d', cls: 'bg-warning-container text-on-warning-container' };
+  return null;
+}
+
 function DriverForm({ driver, cabs, onClose, onSaved }) {
   const [f, setF] = useState({
     name: driver?.name || '',
     phone: driver?.phone || '',
     licenseNumber: driver?.licenseNumber || '',
+    licenseExpiry: toDateInput(driver?.licenseExpiry),
+    rcExpiry: toDateInput(driver?.rcExpiry),
+    insuranceExpiry: toDateInput(driver?.insuranceExpiry),
+    permitExpiry: toDateInput(driver?.permitExpiry),
     cabId: driver?.cabId?._id || '',
     vehicleName: driver?.vehicleName || '',
     vehicleNumber: driver?.vehicleNumber || '',
+    commissionPercent: String(driver?.commissionPercent ?? 80),
     status: driver?.status || 'AVAILABLE',
     active: driver ? driver.active : true,
   });
@@ -35,7 +52,15 @@ function DriverForm({ driver, cabs, onClose, onSaved }) {
     e.preventDefault();
     setBusy(true);
     setErr('');
-    const body = { ...f, cabId: f.cabId || null };
+    const body = {
+      ...f,
+      cabId: f.cabId || null,
+      licenseExpiry: f.licenseExpiry || null,
+      rcExpiry: f.rcExpiry || null,
+      insuranceExpiry: f.insuranceExpiry || null,
+      permitExpiry: f.permitExpiry || null,
+      commissionPercent: Number(f.commissionPercent),
+    };
     try {
       if (driver) await api.put(`/admin/drivers/${driver._id}`, body);
       else await api.post('/admin/drivers', body);
@@ -68,13 +93,24 @@ function DriverForm({ driver, cabs, onClose, onSaved }) {
           <Field label="Car name"><input value={f.vehicleName} onChange={set('vehicleName')} /></Field>
           <Field label="Car number"><input placeholder="MP09 AB 1234" value={f.vehicleNumber} onChange={set('vehicleNumber')} /></Field>
         </div>
-        <Field label="Status">
-          <select value={f.status} onChange={set('status')}>
-            <option value="AVAILABLE">Available</option>
-            <option value="ON_TRIP">On trip</option>
-            <option value="OFF_DUTY">Off duty</option>
-          </select>
-        </Field>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-md">
+          <Field label="Status">
+            <select value={f.status} onChange={set('status')}>
+              <option value="AVAILABLE">Available</option>
+              <option value="ON_TRIP">On trip</option>
+              <option value="OFF_DUTY">Off duty</option>
+            </select>
+          </Field>
+          <Field hint="Driver share % on completed trips" label="Driver Share (%)">
+            <input max="100" min="0" type="number" value={f.commissionPercent} onChange={set('commissionPercent')} />
+          </Field>
+        </div>
+        <div className="grid grid-cols-2 gap-md">
+          <Field label="Licence Expiry"><input type="date" value={f.licenseExpiry} onChange={set('licenseExpiry')} /></Field>
+          <Field label="RC Expiry"><input type="date" value={f.rcExpiry} onChange={set('rcExpiry')} /></Field>
+          <Field label="Insurance Expiry"><input type="date" value={f.insuranceExpiry} onChange={set('insuranceExpiry')} /></Field>
+          <Field label="Permit Expiry"><input type="date" value={f.permitExpiry} onChange={set('permitExpiry')} /></Field>
+        </div>
         <label className="flex items-center gap-sm text-body-sm cursor-pointer">
           <input checked={f.active} type="checkbox" onChange={(e) => setF({ ...f, active: e.target.checked })} />
           <span>Active (can be assigned)</span>
@@ -157,6 +193,7 @@ export default function Drivers() {
   const [q, setQ] = useState(search);
   const [form, setForm] = useState(null);
   const [trips, setTrips] = useState(null);
+  const [ledgerDriver, setLedgerDriver] = useState(null);
   const [msg, setMsg] = useState('');
   const [busyId, setBusyId] = useState('');
 
@@ -423,7 +460,14 @@ export default function Drivers() {
                               </div>
                             )}
                           </td>
-                          <td className="px-sm py-md font-mono text-label-sm whitespace-nowrap">{d.licenseNumber || '—'}</td>
+                          <td className="px-sm py-md font-mono text-label-sm whitespace-nowrap">
+                            <div>{d.licenseNumber || '—'}</div>
+                            {getDocAlert(d) && (
+                              <span className={`inline-block mt-xs px-sm py-0.5 rounded-full text-[11px] font-sans font-semibold ${getDocAlert(d).cls}`}>
+                                {getDocAlert(d).label}
+                              </span>
+                            )}
+                          </td>
                           <td className="px-sm py-md whitespace-nowrap">
                             {d.active ? (
                               <div className="flex items-center gap-xs">
@@ -473,6 +517,9 @@ export default function Drivers() {
                               <button className="px-sm py-xs rounded-xs border border-light-outline dark:border-dark-outline text-label-sm hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant" type="button" onClick={() => setTrips(d)}>
                                 Trips
                               </button>
+                              <button className="px-sm py-xs rounded-xs border border-light-outline dark:border-dark-outline text-label-sm hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant" type="button" onClick={() => setLedgerDriver(d)}>
+                                Ledger
+                              </button>
                               <button className="px-sm py-xs rounded-xs border border-light-outline dark:border-dark-outline text-label-sm hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant" type="button" onClick={() => setForm(d)}>
                                 Edit
                               </button>
@@ -508,6 +555,106 @@ export default function Drivers() {
         />
       )}
       {trips && <TripsModal driver={trips} onClose={() => setTrips(null)} />}
+      {ledgerDriver && <LedgerModal driver={ledgerDriver} onClose={() => setLedgerDriver(null)} />}
     </div>
+  );
+}
+
+function LedgerModal({ driver, onClose }) {
+  const { data, error, loading, reload } = useFetch(() => api.get(`/admin/drivers/${driver._id}/ledger`), [driver._id]);
+  const [amount, setAmount] = useState('');
+  const [method, setMethod] = useState('upi');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+
+  async function recordPayout(e) {
+    e.preventDefault();
+    setBusy(true);
+    setErr('');
+    try {
+      await api.post(`/admin/drivers/${driver._id}/payout`, { amount: Number(amount), method, note });
+      setAmount('');
+      setNote('');
+      reload();
+    } catch (e2) {
+      setErr(e2.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const l = data?.ledger;
+
+  return (
+    <Modal title={`Ledger & Payouts — ${driver.name}`} onClose={onClose}>
+      <ErrorText>{error || err}</ErrorText>
+      {loading && !data ? (
+        <Loading />
+      ) : (
+        l && (
+          <div className="flex flex-col gap-md text-body-sm">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-sm tabular-nums">
+              <div className="p-md rounded-sm bg-light-surface-variant dark:bg-dark-surface-variant">
+                <div className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Completed Trips</div>
+                <div className="text-title-md font-bold mt-xs">{l.completedCount} ({inr(l.grossRevenue)})</div>
+              </div>
+              <div className="p-md rounded-sm bg-light-surface-variant dark:bg-dark-surface-variant">
+                <div className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Driver Share ({l.sharePercent}%)</div>
+                <div className="text-title-md font-bold text-success mt-xs">{inr(l.driverEarnings)}</div>
+              </div>
+              <div className="p-md rounded-sm bg-light-surface-variant dark:bg-dark-surface-variant">
+                <div className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Cash Collected</div>
+                <div className="text-title-md font-bold mt-xs">{inr(l.cashCollected)}</div>
+              </div>
+              <div className="p-md rounded-sm bg-light-surface-variant dark:bg-dark-surface-variant">
+                <div className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Payouts Settled</div>
+                <div className="text-title-md font-bold mt-xs">{inr(l.totalPaidOut)}</div>
+              </div>
+              <div className="p-md rounded-sm bg-warning-container text-on-warning-container col-span-2">
+                <div className="text-label-sm">{l.netBalance >= 0 ? 'Payable to Driver' : 'Recoverable from Driver'}</div>
+                <div className="text-title-md font-bold mt-xs">{inr(Math.abs(l.netBalance))}</div>
+              </div>
+            </div>
+
+            <form className="p-md rounded-sm border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-sm" onSubmit={recordPayout}>
+              <div className="text-label-md font-semibold">Record Payout / Settlement</div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-sm">
+                <input min="1" placeholder="Amount ₹" required type="number" value={amount} onChange={(e) => setAmount(e.target.value)} />
+                <select value={method} onChange={(e) => setMethod(e.target.value)}>
+                  <option value="upi">UPI</option>
+                  <option value="bank">Bank Transfer</option>
+                  <option value="cash">Cash</option>
+                </select>
+                <button
+                  className="px-md py-sm rounded-sm bg-taxi-amber hover:bg-taxi-amber-hover text-on-taxi-amber text-label-md font-semibold disabled:opacity-50"
+                  disabled={busy}
+                  type="submit"
+                >
+                  {busy ? 'Saving…' : 'Record'}
+                </button>
+              </div>
+              <input placeholder="Note (e.g. Weekly settlement)" value={note} onChange={(e) => setNote(e.target.value)} />
+            </form>
+
+            {l.payouts.length > 0 && (
+              <div className="max-h-40 overflow-y-auto divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
+                {l.payouts.map((p) => (
+                  <div key={p._id} className="py-xs flex justify-between gap-md tabular-nums">
+                    <div>
+                      <span className="font-semibold">{inr(p.amount)}</span> · {p.method}
+                      {p.note ? ` · ${p.note}` : ''}
+                    </div>
+                    <span className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                      {fmtDateTime(p.paidAt)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )
+      )}
+    </Modal>
   );
 }
